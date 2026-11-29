@@ -1,1 +1,25 @@
-{"deviceOrientation":"landscape"}
+{
+  "deviceOrientation": "landscape",
+  "subpackages": [
+    {
+      "name": "art1",
+      "root": "art1/"
+    },
+    {
+      "name": "art2",
+      "root": "art2/"
+    },
+    {
+      "name": "art3",
+      "root": "art3/"
+    },
+    {
+      "name": "art4",
+      "root": "art4/"
+    },
+    {
+      "name": "art5",
+      "root": "art5/"
+    }
+  ]
+}
