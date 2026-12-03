@@ -522,6 +522,7 @@ var PF = {
     var fin=false, done=function(ok){ if(fin) return; fin=true; self.adBusy=false; Snd.mute(false); cb(!!ok); };
     try{
       if (self.kind==='poki'){ Snd.mute(true); return PokiSDK.rewardedBreak(function(){ Snd.mute(true); }).then(function(w){done(w);},function(){done(false);}); }
+      if (env.platform.hasRewarded()){ Snd.mute(true); return env.platform.rewarded(function(){ Snd.mute(true); },function(ok,why){ if(!ok&&why==='error') toast(tl('noAd')); done(ok); }); }
       if (self.kind==='cg') return CrazyGames.SDK.ad.requestAd('rewarded',{adStarted:function(){ Snd.mute(true); },adFinished:function(){done(true);},adError:function(){toast(tl('noAd'));done(false);}});
     }catch(e){}
     toast(tl('noAd')); done(false); },

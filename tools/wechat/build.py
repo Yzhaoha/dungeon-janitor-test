@@ -64,6 +64,9 @@ for prop,dimension in [('naturalWidth','width'),('naturalHeight','height')]:
  s=re.sub(r'\b(\w+)\.'+prop+r'(?!\s*=)',lambda m:'('+m[1]+'.'+prop+'||'+m[1]+'.'+dimension+')',s)
 for package in packs:
  (out/package/'game.js').write_text('// Art-only WeChat subpackage.\n')
+# Rewarded video goes through WeChat's ad (wechat/platform.js); the old no-ad toast stays the fallback.
+s=s.replace("      if (self.kind==='cg') return CrazyGames.SDK.ad.requestAd('rewarded'","      if (env.platform.hasRewarded()){ Snd.mute(true); return env.platform.rewarded(function(){ Snd.mute(true); },function(ok,why){ if(!ok&&why==='error') toast(tl('noAd')); done(ok); }); }\n      if (self.kind==='cg') return CrazyGames.SDK.ad.requestAd('rewarded'",1)
+assert 'env.platform.rewarded' in s
 s=s.replace(" if (QS.has('level')) SAVE.level=Math.max(1,+QS.get('level')||1);","")
 s=s.replace("Math.min(DJ.stagesOf(SAVE.level), +QS.get('stage')||0)", "0")
 head="""const env=require('./runtime')

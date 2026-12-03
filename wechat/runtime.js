@@ -171,4 +171,5 @@ wx.onTouchStart(event=>{
   }
 })
 for(const [wxEvent,hidden] of [['onHide',true],['onShow',false]])wx[wxEvent](()=>{document.hidden=hidden;document.dispatchEvent(new Event('visibilitychange'))})
-module.exports={document,window:win,localStorage:storage,navigator:{language:'zh-CN',languages:['zh-CN']},location:{search:''},innerWidth:W,innerHeight:H,Image:image,performance:{now:()=>Date.now()},addEventListener:win.addEventListener,requestAnimationFrame:fn=>requestAnimationFrame(()=>fn(Date.now())),getComputedStyle:el=>el.style,URLSearchParams:class{has(){return false}get(){return null}},deviceWidth:device.windowWidth,deviceHeight:device.windowHeight,asset,load,ensure,show}
+const platform=require('./platform');platform.shareMenu()
+module.exports={platform,document,window:win,localStorage:storage,navigator:{language:'zh-CN',languages:['zh-CN']},location:{search:''},innerWidth:W,innerHeight:H,Image:image,performance:{now:()=>Date.now()},addEventListener:win.addEventListener,requestAnimationFrame:fn=>requestAnimationFrame(()=>fn(Date.now())),getComputedStyle:el=>el.style,URLSearchParams:class{has(){return false}get(){return null}},deviceWidth:device.windowWidth,deviceHeight:device.windowHeight,asset,load,ensure,show}

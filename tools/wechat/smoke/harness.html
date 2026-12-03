@@ -15,6 +15,7 @@ window.wx={
   getSystemInfoSync(){return this.getWindowInfo()},
   getMenuButtonBoundingClientRect(){return {left:W-94,right:W-7,top:7,bottom:39,width:87,height:32}},
   loadSubpackage(o){__log.push('sub '+o.name+' @'+Math.round(performance.now()));setTimeout(o.success,400)},
+  showShareMenu(o){__log.push('share '+o.menus.join('+'))}, onShareAppMessage(f){__log.push('shareMsg '+f().title)}, onShareTimeline(f){},
   onTouchStart(f){touch.push(f)}, onShow(f){show.push(f)}, onHide(f){hide.push(f)},
   getStorageSync(k){const v=localStorage.getItem('wx_'+k);return v==null?'':v},
   setStorageSync(k,v){localStorage.setItem('wx_'+k,v)}, removeStorageSync(k){localStorage.removeItem('wx_'+k)},
