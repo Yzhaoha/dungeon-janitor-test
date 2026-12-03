@@ -13,6 +13,7 @@ window.wx={
   createWebAudioContext(){return new AudioContext()},
   getWindowInfo(){return {windowWidth:W,windowHeight:H,pixelRatio:2}},
   getSystemInfoSync(){return this.getWindowInfo()},
+  getMenuButtonBoundingClientRect(){return {left:W-94,right:W-7,top:7,bottom:39,width:87,height:32}},
   loadSubpackage(o){__log.push('sub '+o.name+' @'+Math.round(performance.now()));setTimeout(o.success,400)},
   onTouchStart(f){touch.push(f)}, onShow(f){show.push(f)}, onHide(f){hide.push(f)},
   getStorageSync(k){const v=localStorage.getItem('wx_'+k);return v==null?'':v},
@@ -30,5 +31,5 @@ function req(from){return function(p){
   return m.exports;}}
 addEventListener('error',e=>__err.push(String(e.message)));
 addEventListener('unhandledrejection',e=>__err.push('rej '+e.reason));
-req(document.baseURI)('./game.js');
+window.__mods=cache; req(document.baseURI)('./game.js');
 </script></body></html>

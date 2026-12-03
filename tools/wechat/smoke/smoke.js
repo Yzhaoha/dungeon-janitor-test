@@ -23,7 +23,7 @@ const types={'.js':'application/javascript','.webp':'image/webp','.png':'image/p
   const fps=await p.evaluate(()=>new Promise(r=>{let n=0,s=performance.now();(function f(){n++; if(performance.now()-s<3000) requestAnimationFrame(f); else r(n/3);})();}));
   // background/foreground
   await p.evaluate(()=>{__hide();__show();});
-  const info=await p.evaluate(()=>({log:__log,err:__err,save:Object.keys(localStorage)}));
+  const info=await p.evaluate(()=>{const d=Object.entries(__mods).find(([u])=>u.endsWith('/runtime.js'))[1].exports.document;return {log:__log,err:__err,save:Object.keys(localStorage),skills:['sk1','sk2'].map(id=>id+':'+d.getElementById(id).className+':'+d.getElementById(id).disabled)}});
   const ok=!info.err.length&&!missing.length&&info.save.length; console.log(ok?'SMOKE OK':'SMOKE FAIL', 'shots in', OUT); console.log(JSON.stringify({ms:Date.now()-t0,fps,info,missing:missing.slice(0,20)},null,1));
   await b.close(); process.exit(ok?0:1);
 })();

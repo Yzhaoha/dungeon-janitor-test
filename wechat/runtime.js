@@ -69,8 +69,8 @@ function load(img,name){
 }
 let hits=[]
 function rect(el,x,y,w,h){const r={left:x,top:y,width:w,height:h};bounds.set(el,r);return r}
-function label(value,x,y,size=16,max=W-12){
-  ctx.font='bold '+size+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'
+function label(value,x,y,size=16,max=W-12,align='center'){
+  ctx.font='bold '+size+'px sans-serif';ctx.textAlign=align;ctx.textBaseline='middle'
   ctx.strokeStyle='#211728';ctx.lineWidth=3;ctx.strokeText(value,x,y,max);ctx.fillStyle='#fff1ca';ctx.fillText(value,x,y,max)
 }
 function plate(x,y,w,h){ctx.fillStyle='#22364b';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#d1a25e';ctx.lineWidth=1.5;ctx.strokeRect(x,y,w,h)}
@@ -126,13 +126,38 @@ function compose(){
   if($('endM').classList.contains('show')){hits=[];picture($('endC'),0,0,W,H);label($('endT2').textContent,422,90,25);label($('endT3').textContent,422,123);if($('endGo').classList.contains('on'))button($('endGo'),$('endGo').textContent,322,407,200,42);return}
   if($('floorT').classList.contains('show')){hits=[];picture($('ftC'),242,65,360,230);label($('ftTo').textContent,422,337,26);return}
   const layers=document.querySelectorAll('.modal.show');if(layers.length){modal(layers[layers.length-1]);return}
-  button($('sndBtn'),'♫',12,4,42,30);button($('langBtn'),$('langNm').textContent,62,4,82,30)
-  label($('lvlTx').textContent,280,19);picture($('mini'),441,3,Math.min(86,parseFloat($('mini').style.width)||64),34,true)
-  button($('gearBtn'),'装备',566,4,58,30);button($('shopBtn'),'金币 '+$('coinN').textContent,631,4,90,30)
-  button($('sk1'),'剑',118,426,40,36);plate(165,437,136,13);ctx.fillStyle='#65baaf';ctx.fillRect(167,439,132*(parseFloat($('ebar').firstChild.style.width)||0)/100,9);button($('sk2'),'✦',308,426,40,36)
-  ;[['bUndo','撤销'],['bRestart','重来'],['bAdd','加瓶'],['bHint','提示']].forEach(([id,t],i)=>button($(id),t,418+i*72,426,66,36))
+  // Top and bottom bars use the approved web controls (tools/wechat/hud_capture.js), at the web layout.
+  painted('sndBtn');painted('langBtn')
+  const lvl=painted('lvl');if(lvl)label($('lvlTx').textContent,lvl.left+lvl.width/2,lvl.top+lvl.height/2,17,lvl.width-20)
+  picture($('mini'),441,3,Math.min(86,parseFloat($('mini').style.width)||64),34,true)
+  const dx=capsuleShift();painted('gearBtn',dx)
+  if(painted('shopBtn',dx))label($('coinN').textContent,HUD.shopBtn.text.x+dx,HUD.shopBtn.text.y+HUD.shopBtn.text.h/2,16,60,'left')
+  for(const id of ['sk1','sk2'])painted(id,0,{lock:.4,off:.62}[$(id).className]||1)
+  const bar=painted('ebar');if(bar){const r=HUD.ebar,pct=Math.min(100,parseFloat($('ebar').firstChild.style.width)||0)/100,g=ctx.createLinearGradient(0,r.y+5,0,r.y+r.h-5)
+    g.addColorStop(0,'#b4fff0');g.addColorStop(.6,'#32bdca');g.addColorStop(1,'#137b94');ctx.fillStyle=g;ctx.fillRect(r.x+16,r.y+5,(r.w-32)*pct,r.h-10)}
+  for(const id of ['bUndo','bRestart','bAdd','bHint'])painted(id)
+  if(visible($('bUndo'))){const n=$('undoN'),t=HUD.bUndo.text,cx=t.x+t.w/2,cy=t.y+t.h/2+12
+    ctx.beginPath();ctx.arc(cx,cy,11,0,Math.PI*2);ctx.fillStyle=n.classList.contains('ad')?'#263c54':'#8a3a46';ctx.fill();ctx.strokeStyle='#e3c188';ctx.lineWidth=2;ctx.stroke()
+    label(n.classList.contains('ad')?'▶':n.textContent,cx,cy+1,13,20)}
   for(const id of ['tut','banner']){const el=$(id);if(el.classList.contains('show'))label(el.textContent,422,parseFloat(el.style.top)+10||180,15,520)}
   if($('dpad').classList.contains('on'))[...$('dpad').children].filter(el=>el.tagName==='BUTTON').forEach((el,i)=>button(el,['↑','←','→','↓'][i],291+i*67,254,58,48))
+}
+const HUD=require('./hud'),hudArt={}
+for(const id in HUD){const im=wx.createImage();im.src='hud/'+id+'.png';hudArt[id]=im}
+// Draw a captured control at its web position; fall back to a plain plate until the image is in.
+function painted(id,dx=0,alpha=1){
+  const el=$(id),r=HUD[id],im=hudArt[id];if(!el||!r||!visible(el))return null
+  const x=r.x+dx,o=parseFloat(el.style.opacity),fade=isNaN(o)?1:o
+  if(im.width){ctx.globalAlpha=alpha*fade;ctx.drawImage(im,x-r.pad,r.y-r.pad,r.w+r.pad*2,r.h+r.pad*2);ctx.globalAlpha=1}else plate(x,r.y,r.w,r.h)
+  const box=rect(el,x,r.y,r.w,r.h);if(!el.disabled)hits.push([el,box]);return box
+}
+// Move the top-right controls left if WeChat's menu capsule would cover them.
+let capsule=null
+try{const m=wx.getMenuButtonBoundingClientRect&&wx.getMenuButtonBoundingClientRect();if(m&&m.width)capsule={left:(m.left-left)/scale-6,bottom:(m.bottom-top)/scale}}catch(e){}
+function capsuleShift(){
+  if(!capsule)return 0
+  const r=HUD.shopBtn;if(r.y>capsule.bottom)return 0
+  return Math.min(0,capsule.left-(r.x+r.w))
 }
 function show(){compose();requestAnimationFrame(show)}
 wx.onTouchStart(event=>{
