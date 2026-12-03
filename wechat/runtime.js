@@ -56,6 +56,17 @@ const win={devicePixelRatio:dpr,addEventListener(type,fn){(handlers[type]||(hand
 if(wx.createWebAudioContext)win.AudioContext=function(){return wx.createWebAudioContext()}
 function image(){const img=wx.createImage(); return img}
 function asset(name){return assets[name]||name}
+// Subpackages download once each; an image whose package is not in yet waits for it.
+const packs={}
+function ensure(name){
+  if(!packs[name])packs[name]=new Promise((success,fail)=>wx.loadSubpackage({name,success,fail})).catch(error=>{delete packs[name];throw error})
+  return packs[name]
+}
+function load(img,name){
+  const path=asset(name),pack=assets[name]&&path.split('/')[0]
+  if(!pack){img.src=path;return}
+  ensure(pack).then(()=>{img.src=path},()=>{if(img.onerror)img.onerror()})
+}
 let hits=[]
 function rect(el,x,y,w,h){const r={left:x,top:y,width:w,height:h};bounds.set(el,r);return r}
 function label(value,x,y,size=16,max=W-12){
@@ -135,4 +146,4 @@ wx.onTouchStart(event=>{
   }
 })
 for(const [wxEvent,hidden] of [['onHide',true],['onShow',false]])wx[wxEvent](()=>{document.hidden=hidden;document.dispatchEvent(new Event('visibilitychange'))})
-module.exports={document,window:win,localStorage:storage,navigator:{language:'zh-CN',languages:['zh-CN']},location:{search:''},innerWidth:W,innerHeight:H,Image:image,performance:{now:()=>Date.now()},addEventListener:win.addEventListener,requestAnimationFrame:fn=>requestAnimationFrame(()=>fn(Date.now())),getComputedStyle:el=>el.style,URLSearchParams:class{has(){return false}get(){return null}},deviceWidth:device.windowWidth,deviceHeight:device.windowHeight,asset,show}
+module.exports={document,window:win,localStorage:storage,navigator:{language:'zh-CN',languages:['zh-CN']},location:{search:''},innerWidth:W,innerHeight:H,Image:image,performance:{now:()=>Date.now()},addEventListener:win.addEventListener,requestAnimationFrame:fn=>requestAnimationFrame(()=>fn(Date.now())),getComputedStyle:el=>el.style,URLSearchParams:class{has(){return false}get(){return null}},deviceWidth:device.windowWidth,deviceHeight:device.windowHeight,asset,load,ensure,show}

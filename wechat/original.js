@@ -669,7 +669,7 @@ function artLoad(prog, done, wait){ var names=ART_META? Object.keys(ART_META).fi
   function fin(){ if (!fired){ fired=true; done(); } }
   function one(){ left--; if (prog) prog(1-left/Math.max(1,names.length)); if (left<=0) fin(); }
   if (!left){ fin(); return; } setTimeout(fin, wait||12000);
-  names.forEach(function(n){ var im=new Image(); if (/^knight-[0-3]$/.test(n)) im.crossOrigin='anonymous'; im.onload=function(){ ART[n]=/^(room|gate|throne)/.test(n)? im : vivid(im); bgCache=null; stageCache=null; one(); }; im.onerror=one; im.src=env.asset(n+'.webp'); }); }
+  names.forEach(function(n){ var im=new Image(); if (/^knight-[0-3]$/.test(n)) im.crossOrigin='anonymous'; im.onload=function(){ ART[n]=/^(room|gate|throne)/.test(n)? im : vivid(im); bgCache=null; stageCache=null; one(); }; im.onerror=one; env.load(im,n+'.webp'); }); }
 // The painted sprites come out a bit soft next to the old flat code art: push their saturation and contrast up once at load.
 function vivid(im){ try{ var W=(im.naturalWidth||im.width), H=(im.naturalHeight||im.height), cv2=document.createElement('canvas'); cv2.width=W; cv2.height=H; var c2=cv2.getContext('2d'); c2.drawImage(im,0,0);
   var d=c2.getImageData(0,0,W,H), a=d.data, S=1.38, C=1.12;
@@ -687,7 +687,7 @@ var NADJ={'iceslime-attack':{dx:-150}, 'iceelem-attack':{dx:-150, s:1.06}, 'spid
 var LAZY={}; Object.keys(NHI).forEach(function(n){ LAZY[n]=1; }); ['necro','bonedragon','frostgiant','icedragon','demon','demonking','demonking-aura'].forEach(function(n){ LAZY[n]=1; });
 var lazyAsk={};
 function loadChArt(ch){ var m=CHART[ch]; if (!m || !ART_META) return; Object.keys(m).forEach(function(kd){ [m[kd], m[kd]+'-attack'].forEach(function(n){ if (lazyAsk[n] || !ART_META[n]) return; lazyAsk[n]=1;
-  var im=new Image(); im.onload=function(){ ART[n]=vivid(im); stageCache=null; }; im.onerror=function(){ lazyAsk[n]=0; }; im.src=env.asset(n+'.webp'); }); }); }
+  var im=new Image(); im.onload=function(){ ART[n]=vivid(im); stageCache=null; }; im.onerror=function(){ lazyAsk[n]=0; }; env.load(im,n+'.webp'); }); }); }
 function newName(kd){ var m=CHART[VCH]; return m&&m[kd] || null; }
 function newArt(kd){ var n=newName(kd); return n&&ART[n]? n : null; }
 function nW(n){ var m=ART_META&&ART_META[n]; return m&&m.bb? NHI[n].h*(m.bb[2]-m.bb[0])/(m.bb[3]-m.bb[1]) : NHI[n].h; }
@@ -1856,14 +1856,14 @@ function drawBg(sceneWidth,scaleX){
     if (dressedChapterFloor() && (VCH===1 || VCH===2) && !chapterWallSheet){
       chapterWallSheet=new Image();
       chapterWallSheet.onload=function(){ bgCache=null; };
-      chapterWallSheet.src=env.asset('chapter-wall-study.png');
+      env.load(chapterWallSheet,'chapter-wall-study.png');
     }
     if(alternateChamber() && !chamberAtlas){
-      chamberAtlas=new Image();chamberAtlas.onload=function(){bgCache=null;};chamberAtlas.src=env.asset('four-chambers.png');
+      chamberAtlas=new Image();chamberAtlas.onload=function(){bgCache=null;};env.load(chamberAtlas,'four-chambers.png');
     }
     if(inFinalHall() && !finalHallImage){
       finalHallImage=new Image();finalHallImage.onload=function(){bgCache=null;};
-      finalHallImage.src=env.asset('final-seal-hall.png');
+      env.load(finalHallImage,'final-seal-hall.png');
     }
     if(inFinalHall() && (finalHallImage.naturalWidth||finalHallImage.width)){
       c.drawImage(finalHallImage,0,0,sceneWidth,VH);

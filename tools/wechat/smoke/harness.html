@@ -13,7 +13,7 @@ window.wx={
   createWebAudioContext(){return new AudioContext()},
   getWindowInfo(){return {windowWidth:W,windowHeight:H,pixelRatio:2}},
   getSystemInfoSync(){return this.getWindowInfo()},
-  loadSubpackage(o){__log.push('sub '+o.name);setTimeout(o.success,10)},
+  loadSubpackage(o){__log.push('sub '+o.name+' @'+Math.round(performance.now()));setTimeout(o.success,400)},
   onTouchStart(f){touch.push(f)}, onShow(f){show.push(f)}, onHide(f){hide.push(f)},
   getStorageSync(k){const v=localStorage.getItem('wx_'+k);return v==null?'':v},
   setStorageSync(k,v){localStorage.setItem('wx_'+k,v)}, removeStorageSync(k){localStorage.removeItem('wx_'+k)},

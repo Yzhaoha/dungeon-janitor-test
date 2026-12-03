@@ -14,12 +14,20 @@ for name,data in images.items():
  (out/p).parent.mkdir(exist_ok=True)
  (out/p).write_bytes(base64.b64decode(data.split(',')[1]));m[name]=p
 s=re.sub(r'var moonImages=.*?;\n','var moonImages='+json.dumps(m)+';\n',s,count=1)
-paths={}; packs=[]; size=0
+# Subpackages in download order: art1 holds what the first floors draw (started before play),
+# art2 the chapter monsters and bosses the game loads later, then each large backdrop and the
+# ending film alone. The rest download in the background; runtime.load waits for any not yet in.
+lazy=set(re.findall(r'(\w+):\{h:',re.search(r'var NHI=\{.*?\};',s)[0]))|{'necro','bonedragon','frostgiant','icedragon','demon','demonking','demonking-aura'}
+big=['chapter-wall-study.png','final-seal-hall.png','four-chambers.png','crystal-key-ending.mp4']
+def pack_of(p):
+ if p.name in big:return 'art'+str(3+big.index(p.name))
+ return 'art2' if re.sub('-attack$','',p.stem) in lazy else 'art1'
+for old in out.glob('art[0-9]*'):shutil.rmtree(old)
+paths={}
 for p in sorted((root/'img').glob('*')):
- if not packs or size+p.stat().st_size>3_100_000:
-  packs.append('art'+str(len(packs)+1));size=0
- folder=packs[-1];(out/folder).mkdir(exist_ok=True)
- shutil.copyfile(p,out/folder/p.name);paths[p.name]=folder+'/'+p.name;size+=p.stat().st_size
+ folder=pack_of(p);(out/folder).mkdir(exist_ok=True)
+ shutil.copyfile(p,out/folder/p.name);paths[p.name]=folder+'/'+p.name
+packs=sorted(set(paths[n].split('/')[0] for n in paths),key=lambda n:int(n[3:]))
 shutil.copytree(root/'ui-test/ui',out/'ui',dirs_exist_ok=True)
 (out/'assetpaths.js').write_text('module.exports='+json.dumps(paths))
 (out/'game.json').write_text(json.dumps({'deviceOrientation':'landscape','subpackages':[{'name':n,'root':n+'/'} for n in packs]},indent=2))
@@ -49,6 +57,7 @@ s=s[:a]+"""function playEnding(done){
 s=s.replace("var f=$('adfake');", "cb(false);return; var f=$('adfake');") if False else s
 s=s.replace("'../img/'+n+'.webp'", "env.asset(n+'.webp')")
 s=re.sub(r"'\.\./img/([^']+)'",lambda m:"env.asset("+repr(m[1])+")",s)
+s=re.sub(r"(\w+)\.src=env\.asset\(",r"env.load(\1,",s)
 s=re.sub(r"    // test build: placeholder.*?1200\);", "    toast(tl('noAd')); done(false);",s,flags=re.S)
 s=re.sub(r"^if \(!CanvasRenderingContext2D.*$", "", s, flags=re.M)
 for prop,dimension in [('naturalWidth','width'),('naturalHeight','height')]:

@@ -20,6 +20,10 @@
     {
       "name": "art5",
       "root": "art5/"
+    },
+    {
+      "name": "art6",
+      "root": "art6/"
     }
   ]
 }
