@@ -36,6 +36,13 @@ function nativeContext(el){
   }
   return c
 }
+// Resizing a page canvas must resize (and clear) its native canvas at once: the game keeps one
+// context per scratch canvas (hero/monster sprites) and resizes it before drawing, as browsers allow.
+for(const [side,fallback] of [['width',300],['height',150]])Object.defineProperty(HTMLCanvasElement.prototype,side,{
+  configurable:true,
+  get(){const v=Number(this.getAttribute(side));return this.hasAttribute(side)&&v>=0?v:fallback},
+  set(v){this.setAttribute(side,String(Math.max(0,Math.floor(Number(v))||0)));const c=surfaces.get(this);if(c)c[side]=this[side]}
+})
 HTMLCanvasElement.prototype.getContext=function(){return nativeContext(this)}
 HTMLCanvasElement.prototype.toDataURL=function(){const c=surface(this);return c.toDataURL?c.toDataURL('image/png'):''}
 HTMLElement.prototype.getBoundingClientRect=function(){return bounds.get(this)||{left:0,top:0,width:0,height:0}}

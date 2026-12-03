@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><base href="http://harness.test/wechat/">
+<style>html,body{margin:0;background:#000;overflow:hidden}</style></head><body>
+<script>
+// Browser stand-in for the WeChat mini-game runtime (smoke test only, not the real WeChat client).
+window.__log=[]; window.__err=[];
+const W=innerWidth,H=innerHeight;
+let first=true; const touch=[], show=[], hide=[];
+window.wx={
+  createCanvas(){const c=document.createElement('canvas'); if(first){first=false;c.style.cssText='position:fixed;left:0;top:0;width:'+W+'px;height:'+H+'px';c.id='screen';document.body.appendChild(c);
+    c.addEventListener('mousedown',e=>touch.forEach(f=>f({touches:[{clientX:e.clientX,clientY:e.clientY}],changedTouches:[{clientX:e.clientX,clientY:e.clientY}]})));} return c},
+  createImage(){return new Image()},
+  createVideo(o){__log.push('createVideo');return {play(){return Promise.reject('stub')},onEnded(){},onError(f){setTimeout(f,0)},destroy(){},offError(){},offEnded(){},onPlay(){},onTimeUpdate(){}}},
+  createWebAudioContext(){return new AudioContext()},
+  getWindowInfo(){return {windowWidth:W,windowHeight:H,pixelRatio:2}},
+  getSystemInfoSync(){return this.getWindowInfo()},
+  loadSubpackage(o){__log.push('sub '+o.name);setTimeout(o.success,10)},
+  onTouchStart(f){touch.push(f)}, onShow(f){show.push(f)}, onHide(f){hide.push(f)},
+  getStorageSync(k){const v=localStorage.getItem('wx_'+k);return v==null?'':v},
+  setStorageSync(k,v){localStorage.setItem('wx_'+k,v)}, removeStorageSync(k){localStorage.removeItem('wx_'+k)},
+  showModal(o){__err.push('modal '+o.title+' '+o.content)}
+};
+window.__hide=()=>hide.forEach(f=>f()); window.__show=()=>show.forEach(f=>f());
+const cache={};
+function req(from){return function(p){
+  let u=new URL(p,from).href; if(!u.endsWith('.js'))u+='.js';
+  if(cache[u])return cache[u].exports;
+  const x=new XMLHttpRequest();x.open('GET',u,false);x.send();
+  const m={exports:{}};cache[u]=m;
+  new Function('module','exports','require','wx',x.responseText+'\n//# sourceURL='+u)(m,m.exports,req(u),wx);
+  return m.exports;}}
+addEventListener('error',e=>__err.push(String(e.message)));
+addEventListener('unhandledrejection',e=>__err.push('rej '+e.reason));
+req(document.baseURI)('./game.js');
+</script></body></html>
