@@ -942,17 +942,18 @@ var Snd = (function(){
   function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
 
   // ---------- music: original loops written for this game ----------
-  // 'n' (normal floors): "Alchemist's Jig", G major in 6/8 (dotted quarter = 72), 16 bars: marimba lead, plucked
-  // bass, strummed off-beat chords, woodblock and tambourine; every second pass a glockenspiel echoes the tune.
+  // 'n' (normal floors): "Moonlit Crypt", E dorian in 6/8 (dotted quarter = 64), 16 bars: a harp lead over a low E
+  // drone, plucked bass and soft muted off-beat chords, a frame drum and a faint shaker; every second pass a low
+  // bowed line holds each chord's third under the tune.
   // 'b' (boss floors): "Crown of Ash", D harmonic minor, 136 bpm, 8 bars of driving ostinato.
   // Melodies are one token per eighth note: a MIDI number starts a note, '-' holds it, '.' rests.
   var mus=null, musOn=false, nextT=0, stepI=0, mode='n';
   var SONG={
-    n:{bpm:108, steps:6, bars:[
-      [[43,'M'],'67 - 71 74 - 71'], [[40,'m'],'76 - 74 71 - .'], [[48,'M'],'72 - 76 79 - 76'], [[50,'M'],'74 - - 78 - 76'],
-      [[43,'M'],'74 - 71 67 - 71'], [[47,'m'],'74 - 78 76 - 74'], [[48,'M'],'72 - 71 69 - 72'], [[50,'7'],'74 - - - . .'],
-      [[40,'m'],'71 - 71 74 - 76'], [[48,'M'],'79 - 76 72 - .'], [[43,'M'],'74 - 74 76 - 79'], [[50,'M'],'81 - - 78 - .'],
-      [[48,'M'],'76 - 79 76 - 72'], [[45,'m'],'72 - 69 72 - 76'], [[50,'M'],'74 - 72 71 - 69'], [[43,'M'],'67 - - - . .']]},
+    n:{bpm:96, steps:6, bars:[
+      [[40,'m'],'64 - 67 71 - -'], [[38,'M'],'69 - 66 62 - .'], [[40,'m'],'64 - 67 71 - 73'], [[45,'M'],'76 - - 73 - 69'],
+      [[40,'m'],'71 - 67 64 - 67'], [[38,'M'],'69 - 74 73 - 71'], [[36,'M'],'72 - 71 67 - 64'], [[35,'M'],'66 - - 63 - .'],
+      [[43,'M'],'71 - 74 79 - 78'], [[38,'M'],'74 - 78 76 - 74'], [[45,'M'],'73 - 76 73 - 69'], [[40,'m'],'71 - - 67 - .'],
+      [[36,'M'],'72 - 76 79 - 76'], [[38,'M'],'74 - 78 74 - 69'], [[35,'M'],'71 - 75 78 - 75'], [[40,'m'],'76 - - - . .']]},
     b:{bpm:136, bars:[
       [[38,'m'],'62 - 65 - 69 - 68 69'], [[38,'m'],'74 - - 72 70 - 69 -'], [[46,'M'],'70 - 74 - 77 - 74 70'], [[45,'M'],'69 - - - 73 - 76 -'],
       [[38,'m'],'74 - 77 - 76 74 73 74'], [[43,'m'],'70 - 74 - 79 - 77 74'], [[46,'M'],'77 76 74 70 69 - 70 -'], [[45,'M'],'69 - 73 - 76 - 81 -']]}};
@@ -966,11 +967,9 @@ var Snd = (function(){
     o.connect(fl); fl.connect(g); g.connect(mus); var s=ac.createGain(); s.gain.value=rv==null?0.5:rv; g.connect(s); s.connect(wet); o.start(t); o.stop(t+d+0.05); }
   // bell: a bright quick-decaying pair
   function bell(m,t,vol){ voice(m,t,0.9,'triangle',vol,5000,0.003,0.7); voice(m+19,t,0.35,'sine',vol*0.35,7000,0.002,0.7); }
-  // marimba: a struck bar with its strong fourth partial dying first; pluck: a short round bass string; block: woodblock
-  function marimba(m,t,d,vol){ var L=Math.min(1.1,Math.max(0.35,d*1.3)); voice(m,t,L,'sine',vol,3000,0.003,0.35); voice(m+24,t,L*0.25,'sine',vol*0.3,6000,0.002,0.3); voice(m+12,t,L*0.5,'triangle',vol*0.18,4000,0.003,0.3); }
+  // harp: a plucked string, two slightly detuned voices and a quick bright octave; pluck: a short round bass string
+  function harp(m,t,d,vol){ var L=Math.min(1.8,d*1.5+0.5); voice(m,t,L,'triangle',vol,2600,0.003,0.6); voice(m+0.06,t,L*0.8,'triangle',vol*0.5,2000,0.004,0.6); voice(m+12,t,L*0.3,'sine',vol*0.22,5000,0.002,0.5); }
   function pluck(m,t,d,vol){ voice(m,t,d,'triangle',vol,700,0.004,0.12); voice(m+12,t,d*0.35,'sine',vol*0.3,1200,0.003,0.1); }
-  function block(t,f,vol){ var o=ac.createOscillator(), g=ac.createGain(); o.type='sine'; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*0.8,t+0.05);
-    g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.06); o.connect(g); g.connect(mus); var w=ac.createGain(); w.gain.value=0.3; g.connect(w); w.connect(wet); o.start(t); o.stop(t+0.08); }
   function kick(t,f,vol){ var o=ac.createOscillator(), g=ac.createGain(); o.type='sine'; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(40,t+0.22);
     g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.3); o.connect(g); g.connect(mus); o.start(t); o.stop(t+0.35); }
   var hatBuf=null;
@@ -983,14 +982,14 @@ var Snd = (function(){
     while (nextT<ac.currentTime+0.5){
       var t=nextT, bi=Math.floor(stepI/SB)%nb, i=stepI%SB, pass=Math.floor(stepI/(SB*nb))%2, B=S2.bars[bi], ch=B.ch, nt=B.mel[i];
       if (mode==='n'){
-        // 6/8: beats on eighths 0 and 3; bass on the beats with a pickup into the next bar, chords strummed on the off-beats
-        if (i===0||i===3) pluck(ch[0]-12+(i===3?7:0), t, E*2.6, 0.1);
-        if (i===5 && pass===1) pluck(S2.bars[(bi+1)%nb].ch[0]-13, t, E*0.9, 0.08);
-        if (i===1||i===2||i===4||i===5) ch.slice(0,3).forEach(function(n0,k){ voice(n0+12, t+k*0.012, E*0.8, 'triangle', i===1||i===4?0.026:0.018, 2200, 0.004, 0.25); });
-        if (i===0) kick(t, 64, 0.07);
-        if (i===0||i===3) block(t, i===0?2600:2200, 0.05);
-        if (i===2||i===5) hat(t, 0.09, 0.03, 9000);
-        if (nt){ marimba(nt[0], t, E*nt[1], 0.085); if (pass===1) bell(nt[0]+12, t+E, 0.02); }
+        // 6/8: beats on eighths 0 and 3; a low E drone under everything, the bass plucks root then fifth
+        if (i===0) voice(40, t, E*6.6, 'sine', 0.04, 400, 0.25, 0.2);
+        if (i===0||i===3) pluck(ch[0]+(i===3?7:0), t, E*2.8, 0.085);
+        if (i===1||i===4) ch.slice(0,3).forEach(function(n0,k){ voice(n0+12, t+k*0.018, E*1.4, 'triangle', 0.013, 1300, 0.006, 0.45); });
+        if (i===0) kick(t, 58, 0.075);
+        if (i===2||i===5) hat(t, 0.11, 0.012, 6500);
+        if (pass===1 && i===0) voice(ch[1]+12, t, E*6.2, 'sawtooth', 0.022, 900, 0.35, 0.55);
+        if (nt) harp(nt[0], t, E*nt[1], 0.075);
       } else {
         if (i===0) ch.forEach(function(n0){ voice(n0+12, t, E*8.2, 'sawtooth', 0.016, 900, 0.3, 0.6); });
         voice(ch[0]-12+(i===3||i===6?12:0), t, E*0.95, 'sawtooth', 0.07, 480, 0.005, 0.05);
@@ -1010,7 +1009,7 @@ var Snd = (function(){
     if (!ac) return;
     if (!mus){ mus=ac.createGain(); mus.gain.value=0; mus.connect(master); }
     musOn = want && ac.state==='running';
-    mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(musOn?(mode==='b'?0.8:1.05):0, ac.currentTime, 0.2);
+    mus.gain.cancelScheduledValues(ac.currentTime); mus.gain.setTargetAtTime(musOn?(mode==='b'?0.8:0.87):0, ac.currentTime, 0.2);
   }
   document.addEventListener('visibilitychange', function(){ bgm(); });
   var lastCoin=0;
