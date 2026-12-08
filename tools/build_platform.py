@@ -1,0 +1,234 @@
+"""Web platform packages built from the approved game (ui-test/moon.html), game rules and art unchanged.
+
+usage (repo root): python3 tools/build_platform.py [gamemonetize] [y8]      (no argument: both)
+-> dist/potion-knight-<target>.zip, with at its root:
+   index.html   the stage shell (scales the 844x475 game to the window, as the Pages homepage does),
+                the platform SDK and the ad / pause bridge for that platform
+   game.html    the game, loaded by index.html from the same package (no other site is embedded)
+   img/ ui/     art the game loads by path
+
+The game's own platform wrapper (PF) is replaced by a small one that asks index.html for ads, so the
+package holds no other platform's SDK or code. URL test switches, the debug hooks, the floor picker and
+the on-screen error box are taken out. tools/build.py still packages the older src/ game; it is not used here.
+"""
+import json, re, shutil, sys, zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / 'dist'
+TITLE = 'Potion Knight'
+GM_GAME_ID = '2f9116o6rambqzbsgvnrdy1p3iqhh4zh'
+Y8_APP_ID, Y8_GAME_ID = '6b0c19c9b31b1fa21a824f83', '296525'
+# GameMonetize has no rewarded ads. What a "watch an ad for a reward" button does there is the founder's
+# call: 'off' (no reward, "no ad right now", as the game does today without ads), 'free' (give it), or
+# 'interstitial' (show one interstitial, give it when the game resumes).
+GM_REWARD = 'off'
+
+
+def sub(s, old, new, count=1):
+    if old not in s:
+        raise SystemExit('build_platform: pattern not found: ' + old[:80])
+    return s.replace(old, new, count)
+
+
+# ---------------------------------------------------------------- the game page
+PF_GAME = r"""// ---------------- platform wrapper (web platform package) ----------------
+// Ads and pausing are run by index.html (window.parent.__PKP); without it there are no ads.
+var PF = (function(){
+  var P=null; try{ if (window.parent!==window) P=window.parent.__PKP||null; }catch(e){}
+  var why={};
+  // pause (freeze the game clock and card countdown) and mute for every reason that applies: ad, focus lost
+  window.__pkPause=function(r,on){ if (on) why[r]=1; else delete why[r]; var any=false; for (var k in why) any=true;
+    window.__pkPaused=any; window.__ts=any?1e-6:1; if (typeof Snd!=='undefined') Snd.mute(any); };
+  return {
+    kind:P?P.kind:'none', playing:false, adBusy:false, locale:null,
+    init:function(){ if (P) P.attach(window); return Promise.resolve(); },
+    loaded:function(){ if (P&&P.loaded) P.loaded(); },
+    setPlaying:function(on){ this.playing=on; },
+    happy:function(){},
+    midgame:function(cb){ var self=this; if (self.adBusy) return; if (!P){ cb&&cb(); return; }
+      self.adBusy=true; P.interstitial(function(){ self.adBusy=false; cb&&cb(); }); },
+    rewarded:function(cb){ var self=this; if (self.adBusy) return; if (!P){ toast(tl('noAd')); cb(false); return; }
+      self.adBusy=true; P.reward(function(ok){ self.adBusy=false; if (!ok) toast(tl('noAd')); cb(!!ok); }); },
+    saveData:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+    loadData:function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  };
+})();
+"""
+
+
+def game_page(target, html):
+    html = sub(html, "<script>if (window.top === window.self) location.replace('../index.html' + location.search + location.hash);</script>\n", '')
+    html = re.sub(r'<title>.*?</title>', '<title>' + TITLE + '</title>', html, count=1)
+    html = re.sub(r'^/\* Poki pill.*\n.*pf-poki.*\n.*pf-poki.*\n', '', html, count=1, flags=re.M)
+    if 'pf-poki' in html:
+        raise SystemExit('build_platform: Poki layout styles left in the game page')
+    a = html.index('<script id="gamesrc" type="text/plain">') + len('<script id="gamesrc" type="text/plain">')
+    b = html.index('</script>', a)
+    s = html[a:b]
+    # platform wrapper -> the package bridge
+    p0 = s.index('// ---------------- platform wrapper ----------------')
+    p1 = s.index('\n};\n', s.index('var PF = {', p0)) + 4
+    s = s[:p0] + PF_GAME + s[p1:]
+    # no URL test switches, debug hooks, floor picker or on-screen error box
+    s = re.sub(r"^window\.addEventListener\('error',function\(e\)\{ if\(window\.PokiSDK\|\|window\.CrazyGames\) return;.*$\n", '', s, count=1, flags=re.M)
+    s = sub(s, "var QS = new URLSearchParams(location.search), DEBUG = QS.has('debug');", "var QS = new URLSearchParams(''), DEBUG = false;")
+    s = sub(s, "if(localStorage.getItem('dj_debug')==='1') DEBUG=true;", '')
+    s = re.sub(r"^  if \(DEBUG\)\{ window\.__DJ=DJ;.*$\n", '', s, count=1, flags=re.M)
+    s = s[:s.index('function mountFloorPicker()')] + s[s.index('function boot2()'):]
+    s = sub(s, "  try{ var q=new URLSearchParams(location.search).get('lang'); if(q&&CODES.indexOf(q)>=0) return q; }catch(e){}\n", '')
+    s = re.sub(r'\bpoki\b', 'pfTop', s)
+    # the card countdown also stops while the game is paused
+    s = sub(s, "if ($('lootM').classList.contains('show') || cardLeft<=0) return;", "if ($('lootM').classList.contains('show') || cardLeft<=0 || window.__pkPaused) return;")
+    if target == 'y8':  # English unless the player picked a language
+        s = sub(s, "  var c=[pfLocale, navigator.language].concat(navigator.languages||[]);\n  for (var i=0;i<c.length;i++){ var n=(c[i]||'').slice(0,2).toLowerCase(); if(CODES.indexOf(n)>=0) return n; }\n", '')
+    s = s.replace("'../img/", "'img/")
+    return html[:a] + s + html[b:]
+
+
+# ---------------------------------------------------------------- the shell page
+SHELL = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%(title)s</title>
+%(head)s<style>
+  html,body { margin:0; height:100%%; background:#1a1220; overflow:hidden; }
+  body { display:grid; place-items:center; box-sizing:border-box;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  main { position:relative; width:100%%; height:100%%; overflow:hidden; }
+  iframe { position:absolute; left:50%%; top:50%%; width:844px; height:475px; border:0;
+    transform:translate(-50%%,-50%%) scale(var(--scale)); }
+</style>
+</head>
+<body>
+<main id="stage"></main>
+<script>
+// Ad and pause bridge for the game in game.html (same package). The game asks for ads through
+// window.__PKP; the shell pauses and mutes it while an ad runs or the page loses focus.
+(function(){
+  var game=null, waiting=[];
+  function pause(reason,on){ if (game && game.__pkPause) game.__pkPause(reason,on); else waiting.push([reason,on]); }
+  // focus: clicking into the game moves focus to its frame, which still counts as focused here
+  function focusCheck(){ setTimeout(function(){ pause('focus', document.hidden || !document.hasFocus()); }, 0); }
+  document.addEventListener('visibilitychange', focusCheck);
+  window.addEventListener('blur', focusCheck);
+  window.addEventListener('focus', focusCheck);
+  var P=window.__PKP={
+    kind:'%(kind)s',
+    attach:function(w){ game=w; w.addEventListener('blur', focusCheck); w.addEventListener('focus', focusCheck);
+      waiting.splice(0).forEach(function(a){ pause(a[0],a[1]); }); focusCheck(); },
+    loaded:function(){},
+    pause:pause,
+    interstitial:function(done){ done(); },
+    reward:function(done){ done(false); }
+  };
+%(bridge)s
+})();
+</script>
+<script>
+{
+  const stage = document.getElementById('stage');
+  const game = document.createElement('iframe');
+  game.title = '%(title)s';
+  game.allow = 'autoplay; fullscreen';
+  function fitGame() {
+    stage.style.setProperty('--scale', Math.min(stage.clientWidth / 844, stage.clientHeight / 475));
+  }
+  fitGame();
+  new ResizeObserver(fitGame).observe(stage);
+  game.src = 'game.html';
+  stage.appendChild(game);
+}
+</script>
+</body>
+</html>
+"""
+
+GM_BRIDGE = r"""  // GameMonetize: one SDK script; SDK_GAME_PAUSE pauses and mutes, SDK_GAME_START resumes. Interstitials only
+  // when the player presses a button (the game asks on "Continue" after a cleared floor).
+  var gmDone=null, gmShown=false, gmTimer=0;
+  function gmFinish(){ clearTimeout(gmTimer); var d=gmDone; gmDone=null; gmShown=false; if (d) d(); }
+  window.SDK_OPTIONS={ gameId:'%(gm_id)s', onEvent:function(a){ switch(a.name){
+    case 'SDK_GAME_PAUSE': gmShown=true; clearTimeout(gmTimer); pause('ad',true); break;
+    case 'SDK_GAME_START': pause('ad',false); gmFinish(); break;
+    case 'SDK_READY': break; } } };
+  if (!document.getElementById('gamemonetize-sdk')){
+    var s=document.createElement('script'); s.id='gamemonetize-sdk'; s.src='https://api.gamemonetize.com/sdk.js'; document.head.appendChild(s);
+  }
+  // no ad comes (blocked or none ready): carry on after a short wait
+  P.interstitial=function(done){
+    if (typeof sdk==='undefined' || !sdk.showBanner){ done(); return; }
+    gmDone=done; gmTimer=setTimeout(function(){ if (!gmShown) gmFinish(); }, 2500);
+    try{ sdk.showBanner(); }catch(e){ gmFinish(); }
+  };
+  var REWARD='%(gm_reward)s';
+  P.reward=function(done){
+    if (REWARD==='free') done(true);
+    else if (REWARD==='interstitial') P.interstitial(function(){ done(true); });
+    else done(false);
+  };
+"""
+
+Y8_HEAD = '<script src="https://cdn.y8.com/minimal-sdk/2-0/y8.min.js" async></script>\n'
+Y8_BRIDGE = r"""  // Y8: init on y8sdk.ready; ads only through y8Sdk.showAd, pause and mute in beforeAd, resume in afterAd.
+  // No preroll. Interstitial ('next') only when the player presses "Continue"; rewards only for a watched ad.
+  var y8Sdk=null;
+  function y8Init(){ if (y8Sdk || !window.y8 || !window.y8.sdk) return;
+    try{ y8Sdk=window.y8.sdk();
+      y8Sdk.init({appId:'%(y8_app)s', autoLogin:true}, {gameId:'%(y8_game)s', preloadAdBreaks:'on', sound:'on'});
+    }catch(e){ y8Sdk=null; } }
+  window.addEventListener('y8sdk.ready', y8Init); document.addEventListener('y8sdk.ready', y8Init);
+  function show(opts, done){
+    if (!y8Sdk || !y8Sdk.showAd){ done(false); return; }
+    var fin=false, viewed=false;
+    function end(){ if (fin) return; fin=true; pause('ad',false); done(viewed); }
+    var o={ type:opts.type, name:opts.name,
+      beforeAd:function(){ pause('ad',true); }, afterAd:function(){ pause('ad',false); },
+      adBreakDone:function(info){ if (info && info.breakStatus==='viewed' && opts.type==='reward') viewed=true; end(); } };
+    if (opts.type==='reward'){ o.beforeReward=function(showAdFn){ showAdFn(); }; o.adViewed=function(){ viewed=true; }; o.adDismissed=function(){ viewed=false; }; }
+    try{ y8Sdk.showAd(o); }catch(e){ end(); }
+  }
+  P.interstitial=function(done){ show({type:'next', name:'next-floor'}, function(){ done(); }); };
+  P.reward=function(done){ show({type:'reward', name:'reward'}, done); };
+  if (window.y8 && window.y8.emitReadyEvent) window.y8.emitReadyEvent();
+  // the SDK script is async: if it arrives after this point and its ready event was missed, ask again
+  window.addEventListener('load', function(){ if (!y8Sdk && window.y8 && window.y8.emitReadyEvent) window.y8.emitReadyEvent(); });
+"""
+
+
+def shell(target):
+    if target == 'gamemonetize':
+        head, bridge = '', GM_BRIDGE % {'gm_id': GM_GAME_ID, 'gm_reward': GM_REWARD}
+    else:
+        head, bridge = Y8_HEAD, Y8_BRIDGE % {'y8_app': Y8_APP_ID, 'y8_game': Y8_GAME_ID}
+    return SHELL % {'title': TITLE, 'head': head, 'kind': target, 'bridge': bridge}
+
+
+# ---------------------------------------------------------------- package
+def build(target):
+    html = (ROOT / 'ui-test/moon.html').read_text()
+    game = game_page(target, html)
+    src = game[game.index('<script id="gamesrc"'):]
+    meta = json.JSONDecoder().raw_decode(src, src.index('var ART_META=') + len('var ART_META='))[0]
+    # art the game loads by path: every image named in ART_META or quoted in the source
+    used = [p for p in sorted((ROOT / 'img').iterdir()) if p.stem in meta or "'img/" + p.name + "'" in src]
+    out = DIST / ('potion-knight-' + target + '.zip')
+    DIST.mkdir(exist_ok=True)
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('index.html', shell(target))
+        z.writestr('game.html', game)
+        for p in used:
+            z.write(p, 'img/' + p.name)
+        for p in sorted((ROOT / 'ui-test/ui').iterdir()):
+            z.write(p, 'ui/' + p.name)
+    print(out.relative_to(ROOT), out.stat().st_size // 1024, 'KB,', len(used), 'images')
+    return out
+
+
+if __name__ == '__main__':
+    for t in sys.argv[1:] or ['gamemonetize', 'y8']:
+        if t not in ('gamemonetize', 'y8'):
+            raise SystemExit('unknown target ' + t)
+        build(t)

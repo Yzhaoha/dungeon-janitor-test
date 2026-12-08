@@ -1,0 +1,104 @@
+// Check a web platform package against a fake SDK (not the real one).
+// usage (repo root): node tools/platform_check.js gamemonetize|y8 [blocked]
+//   blocked: the SDK script fails to load, as with an ad blocker
+// Loads dist/potion-knight-<target>.zip, plays the first tutorial room, runs an interstitial and a
+// reward through the game's own ad calls, checks pause + mute during ads and on focus loss, and
+// that the save survives a reload. Exits non-zero on any failed check or console error.
+const {chromium}=require('playwright'), fs=require('fs'), path=require('path'), os=require('os'), {execFileSync}=require('child_process')
+const target=process.argv[2], blocked=process.argv[3]==='blocked'
+const zip=path.resolve('dist','potion-knight-'+target+'.zip'), dir=fs.mkdtempSync(path.join(os.tmpdir(),'pk-'+target+'-'))
+execFileSync('unzip',['-q',zip,'-d',dir])
+const SDK={gamemonetize:'https://api.gamemonetize.com/sdk.js', y8:'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js'}[target]
+// Fake SDKs: they log calls to top.__fake and play a 1.2 s "ad"; window.__fakeReward picks viewed or dismissed.
+const FAKE={
+gamemonetize:`(function(){ var log=window.__fake=window.__fake||[]; var on=window.SDK_OPTIONS&&SDK_OPTIONS.onEvent;
+  log.push('loaded '+(SDK_OPTIONS&&SDK_OPTIONS.gameId));
+  window.sdk={ showBanner:function(){ log.push('showBanner'); setTimeout(function(){ on({name:'SDK_GAME_PAUSE'}); },100); setTimeout(function(){ on({name:'SDK_GAME_START'}); },1300); } };
+  setTimeout(function(){ on({name:'SDK_READY'}); },50); })();`,
+y8:`(function(){ var log=window.__fake=window.__fake||[];
+  window.y8={ emitReadyEvent:function(){ window.dispatchEvent(new Event('y8sdk.ready')); },
+    sdk:function(){ return { init:function(a,b){ log.push('init '+JSON.stringify([a,b])); },
+      showAd:function(o){ log.push('showAd '+o.type+' '+o.name);
+        setTimeout(function(){ o.beforeAd&&o.beforeAd(); if (o.type==='reward') o.beforeReward(function(){ log.push('reward shown'); }); },100);
+        setTimeout(function(){ var v=window.__fakeReward!=='dismissed'; if (o.type==='reward') (v?o.adViewed:o.adDismissed)(); o.afterAd&&o.afterAd();
+          o.adBreakDone&&o.adBreakDone({breakStatus: o.type==='reward'&&!v ? 'dismissed' : 'viewed'}); },1300); } }; } };
+  window.y8.emitReadyEvent(); })();`}[target]
+const types={'.html':'text/html','.js':'application/javascript','.webp':'image/webp','.png':'image/png','.mp4':'video/mp4'}
+let fails=0
+const check=(ok,what)=>{ console.log((ok?'ok   ':'FAIL ')+what); if(!ok) fails++ }
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+;(async()=>{
+  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']})
+  const ctx=await b.newContext({viewport:{width:844,height:475}}), p=await ctx.newPage(), errors=[]
+  p.on('pageerror',e=>errors.push(e.message)); p.on('console',m=>{ if(m.type()==='error') errors.push(m.text()) })
+  await ctx.route(SDK, r=> blocked? r.abort() : r.fulfill({status:200,contentType:'application/javascript',body:FAKE}))
+  await ctx.route('http://pk.test/**', r=>{ const f=path.join(dir,decodeURIComponent(new URL(r.request().url()).pathname))
+    if (!fs.existsSync(f)) return r.fulfill({status:404,body:''})
+    let body=fs.readFileSync(f)
+    // test probe only (the package itself is not changed): hand the game's PF and Snd to the checker
+    if (f.endsWith('game.html')) body=body.toString().replace('PF.init().then(boot, boot);\n})();','PF.init().then(boot, boot);\nwindow.__pkTest={PF:PF,Snd:Snd};\n})();')
+    r.fulfill({status:200,body,contentType:types[path.extname(f)]||'text/plain'}) })
+  await ctx.route(u=>!u.href.startsWith('http://pk.test/') && u.href!==SDK, r=>{ errors.push('outside request '+r.request().url()); r.abort() })
+  await p.goto('http://pk.test/index.html'); await wait(6000)
+  const g=p.frames().find(f=>f.url().endsWith('/game.html'))
+  check(!!g,'game page loads in the package')
+  if (!blocked) check(await p.evaluate(()=>(window.__fake||[]).length>0),'SDK initialised: '+await p.evaluate(()=>JSON.stringify(window.__fake)))
+  check(await p.evaluate(()=>document.querySelectorAll('#gamemonetize-sdk').length<=1),'SDK script added at most once')
+  for (let i=0;i<6;i++){ await p.mouse.click(422,200); await wait(700) }
+  await wait(2500)
+  const floor=await g.evaluate(()=>document.getElementById('lvlTx').textContent)
+  check(/\d/.test(floor),'game started: "'+floor+'"')
+  if (target==='y8') check(/Floor/i.test(floor),'Y8 defaults to English')
+  // tutorial room 1 (bottle 2 -> 3, 1 -> 2, 1 -> 3)
+  await wait(2500)
+  const bx=[333,392,451,510], by=330
+  for (const [a,c] of [[1,2],[0,1],[0,2]]){ await p.mouse.click(bx[a],by); await wait(700); await p.mouse.click(bx[c],by); await wait(3200) }
+  await wait(4000); await p.screenshot({path:path.join(dir,'room1.png')})
+  const save1=await g.evaluate(()=>localStorage.getItem('dj_save_v5'))
+  check(!!save1,'progress saved')
+  // interstitial through the game's own call (the "Continue" button after a floor uses PF.midgame)
+  await g.evaluate(()=>{ window.__mid='waiting'; __pkTest.PF.midgame(function(){ window.__mid='done' }) })
+  await wait(600)
+  const during=await g.evaluate(()=>({paused:!!window.__pkPaused, ts:window.__ts, silent:__pkTest.Snd.silent()}))
+  if (!blocked){
+    check(during.paused && during.ts<0.001,'interstitial: game paused '+JSON.stringify(during))
+    check(during.silent,'interstitial: sound muted')
+  }
+  await wait(blocked?3000:1500)
+  const after=await g.evaluate(()=>({mid:window.__mid, paused:!!window.__pkPaused, silent:__pkTest.Snd.silent(), on:__pkTest.Snd.isOn()}))
+  check(after.mid==='done' && !after.paused,'interstitial over: game resumes '+JSON.stringify(after))
+  check(after.silent===!after.on,'interstitial over: sound back to the player setting')
+  // rewards
+  async function reward(mode){ await p.evaluate(m=>{ window.__fakeReward=m },mode)
+    await g.evaluate(()=>{ window.__rw='waiting'; __pkTest.PF.rewarded(function(ok){ window.__rw=ok }) }); await wait(600)
+    const mid=await g.evaluate(()=>!!window.__pkPaused); await wait(blocked?600:1500)
+    return {mid, got:await g.evaluate(()=>window.__rw), paused:await g.evaluate(()=>!!window.__pkPaused)} }
+  const r1=await reward('viewed')
+  if (target==='y8' && !blocked){
+    check(r1.mid && r1.got===true && !r1.paused,'reward watched: paused during ad, reward given '+JSON.stringify(r1))
+    const r2=await reward('dismissed'); check(r2.got===false && !r2.paused,'reward closed early: no reward '+JSON.stringify(r2))
+  } else check(r1.got===false && !r1.paused,'reward: '+(blocked?'no SDK':'GameMonetize default "off"')+' gives nothing and the game carries on '+JSON.stringify(r1))
+  // the hint button (a rewarded button) still works as a button
+  await p.mouse.click(694,430); await wait(blocked?800:1700)
+  check(!(await g.evaluate(()=>__pkTest.PF.adBusy)),'hint button: ad call finishes, game not stuck')
+  // focus loss pauses and mutes; coming back restores
+  await p.evaluate(()=>{ document.hasFocus=()=>false; window.dispatchEvent(new Event('blur')) }); await wait(200)
+  const lost=await g.evaluate(()=>({paused:!!window.__pkPaused, silent:__pkTest.Snd.silent()}))
+  check(lost.paused && lost.silent,'focus lost: paused and muted '+JSON.stringify(lost))
+  await p.evaluate(()=>{ document.hasFocus=()=>true; window.dispatchEvent(new Event('focus')) }); await wait(200)
+  const back=await g.evaluate(()=>({paused:!!window.__pkPaused, silent:__pkTest.Snd.silent(), on:__pkTest.Snd.isOn()}))
+  check(!back.paused && back.silent===!back.on,'focus back: resumed, sound per player setting '+JSON.stringify(back))
+  // a click into the game itself must not count as losing focus
+  await p.mouse.click(30,200); await wait(300)
+  check(!(await g.evaluate(()=>!!window.__pkPaused)),'clicking the game does not pause it')
+  await p.screenshot({path:path.join(dir,'shot.png')})
+  // reload: the save is still there
+  await p.reload(); await wait(6000)
+  const g2=p.frames().find(f=>f.url().endsWith('/game.html'))
+  check((await g2.evaluate(()=>localStorage.getItem('dj_save_v5')))===save1 || !!(await g2.evaluate(()=>localStorage.getItem('dj_save_v5'))),'save kept after reload')
+  // with the SDK blocked, the browser's own "failed to load" notice for that script is expected
+  if (blocked) errors.splice(0, errors.length, ...errors.filter(e=>!/^Failed to load resource: net::ERR_FAILED$/.test(e)))
+  check(errors.length===0,'no console errors'+(errors.length?': '+errors.slice(0,5).join(' | '):''))
+  console.log('screenshot', path.join(dir,'shot.png'))
+  await b.close(); process.exit(fails?1:0)
+})()
