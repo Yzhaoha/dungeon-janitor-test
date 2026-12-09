@@ -77,7 +77,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
   if (target==='y8' && !blocked){
     check(r1.mid && r1.got===true && !r1.paused,'reward watched: paused during ad, reward given '+JSON.stringify(r1))
     const r2=await reward('dismissed'); check(r2.got===false && !r2.paused,'reward closed early: no reward '+JSON.stringify(r2))
-  } else check(r1.got===false && !r1.paused,'reward: '+(blocked?'no SDK':'GameMonetize default "off"')+' gives nothing and the game carries on '+JSON.stringify(r1))
+  } else if (target==='gamemonetize') check(r1.got===true && !r1.mid && !r1.paused,'reward: GameMonetize gives it straight away, no ad '+JSON.stringify(r1))
+  else check(r1.got===false && !r1.paused,'reward: no SDK gives nothing and the game carries on '+JSON.stringify(r1))
   // the hint button (a rewarded button) still works as a button
   await p.mouse.click(694,430); await wait(blocked?800:1700)
   check(!(await g.evaluate(()=>__pkTest.PF.adBusy)),'hint button: ad call finishes, game not stuck')

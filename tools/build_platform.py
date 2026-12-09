@@ -22,7 +22,7 @@ Y8_APP_ID, Y8_GAME_ID = '6b0c19c9b31b1fa21a824f83', '296525'
 # GameMonetize has no rewarded ads. What a "watch an ad for a reward" button does there is the founder's
 # call: 'off' (no reward, "no ad right now", as the game does today without ads), 'free' (give it), or
 # 'interstitial' (show one interstitial, give it when the game resumes).
-GM_REWARD = 'off'
+GM_REWARD = 'free'  # founder's choice (12-09): give the reward, no ad
 
 
 def sub(s, old, new, count=1):
