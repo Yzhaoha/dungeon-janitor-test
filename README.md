@@ -8,7 +8,8 @@
 ## 目录
 - `src/`：源码。`head.html`（样式 + HUD）、`sim.js`（分色解谜纯逻辑，node 可跑）、`i18n.js`（11 种语言）、`game.js`（2D 画布渲染、UI、平台包装 `PF`）
 - `src/platform/*.head.html`：Poki / CrazyGames 的 SDK script
-- `tools/build.py`：拼出根目录测试版 `index.html`、`poki/`、`crazygames/`，以及 `dist/dungeon-janitor-{poki,crazygames}.zip`（zip 里只有一个 index.html）
+- `tools/build_platform.py`：**网页平台包（GameMonetize、Y8）**，从正式版 `ui-test/moon.html` 出包到 `dist/potion-knight-<平台>.zip`；`node tools/platform_check.js <平台>` 用假 SDK 检查
+- `tools/build.py`（旧，打包的是 `src/` 旧版游戏，别再用来出平台包）：拼出根目录测试版 `index.html`、`poki/`、`crazygames/`，以及 `dist/dungeon-janitor-{poki,crazygames}.zip`（zip 里只有一个 index.html）
 - `tools/bot.js`：机器人数值模拟（`node tools/bot.js`）
 - `tools/cover.html` + `tools/save_server.py`：生成封面 `covers/cover-1920x1080.png / 800x1200 / 800x800`（封面上只有标题文字）
 
