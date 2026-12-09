@@ -1,6 +1,6 @@
 """Web platform packages built from the approved game (ui-test/moon.html), game rules and art unchanged.
 
-usage (repo root): python3 tools/build_platform.py [gamemonetize] [y8]      (no argument: both)
+usage (repo root): python3 tools/build_platform.py [gamemonetize] [gamepix] [y8]      (no argument: all)
 -> dist/potion-knight-<target>.zip, with at its root:
    index.html   the stage shell (scales the 844x475 game to the window, as the Pages homepage does),
                 the platform SDK and the ad / pause bridge for that platform
@@ -17,12 +17,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 TITLE = 'Potion Knight'
+TARGETS = ['gamemonetize', 'gamepix', 'y8']
 GM_GAME_ID = '2f9116o6rambqzbsgvnrdy1p3iqhh4zh'
 Y8_APP_ID, Y8_GAME_ID = '6b0c19c9b31b1fa21a824f83', '296525'
 # GameMonetize has no rewarded ads. What a "watch an ad for a reward" button does there is the founder's
 # call: 'off' (no reward, "no ad right now", as the game does today without ads), 'free' (give it), or
-# 'interstitial' (show one interstitial, give it when the game resumes).
-GM_REWARD = 'free'  # founder's choice (12-09): give the reward, no ad
+# 'interstitial' (show one interstitial; give the reward only if an ad really played).
+GM_REWARD = 'interstitial'  # founder (12-10): as Pogo Post for now, an interstitial, and the reward only if one played
 
 
 def sub(s, old, new, count=1):
@@ -44,7 +45,7 @@ var PF = (function(){
     kind:P?P.kind:'none', playing:false, adBusy:false, locale:null,
     init:function(){ if (P) P.attach(window); return Promise.resolve(); },
     loaded:function(){ if (P&&P.loaded) P.loaded(); },
-    setPlaying:function(on){ this.playing=on; },
+    setPlaying:function(on){ if (on!==this.playing && P && P.playing) P.playing(on); this.playing=on; },
     happy:function(){},
     midgame:function(cb){ var self=this; if (self.adBusy) return; if (!P){ cb&&cb(); return; }
       self.adBusy=true; P.interstitial(function(){ self.adBusy=false; cb&&cb(); }); },
@@ -120,6 +121,7 @@ SHELL = """<!doctype html>
     attach:function(w){ game=w; w.addEventListener('blur', focusCheck); w.addEventListener('focus', focusCheck);
       waiting.splice(0).forEach(function(a){ pause(a[0],a[1]); }); focusCheck(); },
     loaded:function(){},
+    playing:function(){},
     pause:pause,
     interstitial:function(done){ done(); },
     reward:function(done){ done(false); }
@@ -149,7 +151,7 @@ SHELL = """<!doctype html>
 GM_BRIDGE = r"""  // GameMonetize: one SDK script; SDK_GAME_PAUSE pauses and mutes, SDK_GAME_START resumes. Interstitials only
   // when the player presses a button (the game asks on "Continue" after a cleared floor).
   var gmDone=null, gmShown=false, gmTimer=0;
-  function gmFinish(){ clearTimeout(gmTimer); var d=gmDone; gmDone=null; gmShown=false; if (d) d(); }
+  function gmFinish(){ clearTimeout(gmTimer); var d=gmDone, played=gmShown; gmDone=null; gmShown=false; if (d) d(played); }
   window.SDK_OPTIONS={ gameId:'%(gm_id)s', onEvent:function(a){ switch(a.name){
     case 'SDK_GAME_PAUSE': gmShown=true; clearTimeout(gmTimer); pause('ad',true); break;
     case 'SDK_GAME_START': pause('ad',false); gmFinish(); break;
@@ -159,16 +161,39 @@ GM_BRIDGE = r"""  // GameMonetize: one SDK script; SDK_GAME_PAUSE pauses and mut
   }
   // no ad comes (blocked or none ready): carry on after a short wait
   P.interstitial=function(done){
-    if (typeof sdk==='undefined' || !sdk.showBanner){ done(); return; }
+    if (typeof sdk==='undefined' || !sdk.showBanner){ done(false); return; }
     gmDone=done; gmTimer=setTimeout(function(){ if (!gmShown) gmFinish(); }, 2500);
     try{ sdk.showBanner(); }catch(e){ gmFinish(); }
   };
   var REWARD='%(gm_reward)s';
   P.reward=function(done){
     if (REWARD==='free') done(true);
-    else if (REWARD==='interstitial') P.interstitial(function(){ done(true); });
+    else if (REWARD==='interstitial') P.interstitial(function(played){ done(!!played); });
     else done(false);
   };
+"""
+
+GP_HEAD = ('<script>window.GamePixConfig={lifecycle:"manual"};</script>\n'
+           '<script src="https://integration.gamepix.com/sdk/v3/gamepix.sdk.js"></script>\n')
+GP_BRIDGE = r"""  // GamePix v3, manual lifecycle (as the Pogo Post GamePix build): report loading done when the game has
+  // loaded, gameStart once real play begins; host pause/resume events pause the game; ads return {success}.
+  var gp=window.GamePix, gpReady=false, gpStarted=false;
+  if (gp) try{
+    gp.events.on('pause', function(){ pause('host',true); });
+    gp.events.on('resume', function(){ pause('host',false); });
+  }catch(e){ gp=null; }
+  P.loaded=function(){ if (!gp) return;
+    try{ gp.lifecycle.loading(100); Promise.resolve(gp.lifecycle.loaded()).then(function(){ gpReady=true; }, function(){}); }catch(e){} };
+  P.playing=function(on){ if (on && gpReady && !gpStarted){ gpStarted=true; try{ gp.lifecycle.gameStart(); }catch(e){} } };
+  function gpAd(kind, done){
+    if (!gpReady){ done(false); return; }
+    pause('ad',true);
+    var call; try{ call=kind==='reward'? gp.ads.reward() : gp.ads.interstitial(); }catch(e){ call=Promise.reject(e); }
+    Promise.resolve(call).then(function(r){ return !!(r && r.success===true); }, function(){ return false; })
+      .then(function(ok){ pause('ad',false); done(ok); });
+  }
+  P.interstitial=function(done){ gpAd('interstitial', function(){ done(); }); };
+  P.reward=function(done){ gpAd('reward', done); };
 """
 
 Y8_HEAD = '<script src="https://cdn.y8.com/minimal-sdk/2-0/y8.min.js" async></script>\n'
@@ -201,6 +226,8 @@ Y8_BRIDGE = r"""  // Y8: init on y8sdk.ready; ads only through y8Sdk.showAd, pau
 def shell(target):
     if target == 'gamemonetize':
         head, bridge = '', GM_BRIDGE % {'gm_id': GM_GAME_ID, 'gm_reward': GM_REWARD}
+    elif target == 'gamepix':
+        head, bridge = GP_HEAD, GP_BRIDGE
     else:
         head, bridge = Y8_HEAD, Y8_BRIDGE % {'y8_app': Y8_APP_ID, 'y8_game': Y8_GAME_ID}
     return SHELL % {'title': TITLE, 'head': head, 'kind': target, 'bridge': bridge}
@@ -228,7 +255,7 @@ def build(target):
 
 
 if __name__ == '__main__':
-    for t in sys.argv[1:] or ['gamemonetize', 'y8']:
-        if t not in ('gamemonetize', 'y8'):
+    for t in sys.argv[1:] or TARGETS:
+        if t not in TARGETS:
             raise SystemExit('unknown target ' + t)
         build(t)

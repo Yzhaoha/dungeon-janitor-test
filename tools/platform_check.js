@@ -8,13 +8,18 @@ const {chromium}=require('playwright'), fs=require('fs'), path=require('path'), 
 const target=process.argv[2], blocked=process.argv[3]==='blocked'
 const zip=path.resolve('dist','potion-knight-'+target+'.zip'), dir=fs.mkdtempSync(path.join(os.tmpdir(),'pk-'+target+'-'))
 execFileSync('unzip',['-q',zip,'-d',dir])
-const SDK={gamemonetize:'https://api.gamemonetize.com/sdk.js', y8:'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js'}[target]
+const SDK={gamemonetize:'https://api.gamemonetize.com/sdk.js', y8:'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js', gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js'}[target]
 // Fake SDKs: they log calls to top.__fake and play a 1.2 s "ad"; window.__fakeReward picks viewed or dismissed.
 const FAKE={
 gamemonetize:`(function(){ var log=window.__fake=window.__fake||[]; var on=window.SDK_OPTIONS&&SDK_OPTIONS.onEvent;
   log.push('loaded '+(SDK_OPTIONS&&SDK_OPTIONS.gameId));
-  window.sdk={ showBanner:function(){ log.push('showBanner'); setTimeout(function(){ on({name:'SDK_GAME_PAUSE'}); },100); setTimeout(function(){ on({name:'SDK_GAME_START'}); },1300); } };
+  window.sdk={ showBanner:function(){ log.push('showBanner'); if (window.__fakeReward==='dismissed') return; setTimeout(function(){ on({name:'SDK_GAME_PAUSE'}); },100); setTimeout(function(){ on({name:'SDK_GAME_START'}); },1300); } };
   setTimeout(function(){ on({name:'SDK_READY'}); },50); })();`,
+gamepix:`(function(){ var log=window.__fake=window.__fake||[]; window.__gpHandlers={};
+  function ad(type){ log.push(type); return new Promise(function(res){ setTimeout(function(){ res({success: type==='interstitial' || window.__fakeReward!=='dismissed'}); },1300); }); }
+  window.GamePix={ events:{on:function(n,f){ __gpHandlers[n]=f; }},
+    lifecycle:{loading:function(n){ log.push('loading-'+n); }, loaded:function(){ log.push('loaded'); return Promise.resolve(); }, gameStart:function(){ log.push('gameStart'); }},
+    ads:{interstitial:function(){ return ad('interstitial'); }, reward:function(){ return ad('reward'); }} }; })();`,
 y8:`(function(){ var log=window.__fake=window.__fake||[];
   window.y8={ emitReadyEvent:function(){ window.dispatchEvent(new Event('y8sdk.ready')); },
     sdk:function(){ return { init:function(a,b){ log.push('init '+JSON.stringify([a,b])); },
@@ -71,14 +76,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
   // rewards
   async function reward(mode){ await p.evaluate(m=>{ window.__fakeReward=m },mode)
     await g.evaluate(()=>{ window.__rw='waiting'; __pkTest.PF.rewarded(function(ok){ window.__rw=ok }) }); await wait(600)
-    const mid=await g.evaluate(()=>!!window.__pkPaused); await wait(blocked?600:1500)
+    const mid=await g.evaluate(()=>!!window.__pkPaused); await wait(blocked?600:(target==='gamemonetize'?2600:1500))
     return {mid, got:await g.evaluate(()=>window.__rw), paused:await g.evaluate(()=>!!window.__pkPaused)} }
   const r1=await reward('viewed')
-  if (target==='y8' && !blocked){
-    check(r1.mid && r1.got===true && !r1.paused,'reward watched: paused during ad, reward given '+JSON.stringify(r1))
-    const r2=await reward('dismissed'); check(r2.got===false && !r2.paused,'reward closed early: no reward '+JSON.stringify(r2))
-  } else if (target==='gamemonetize') check(r1.got===true && !r1.mid && !r1.paused,'reward: GameMonetize gives it straight away, no ad '+JSON.stringify(r1))
-  else check(r1.got===false && !r1.paused,'reward: no SDK gives nothing and the game carries on '+JSON.stringify(r1))
+  if (!blocked){
+    const what=target==='gamemonetize'? ['interstitial played: paused during it, reward given','no interstitial available: no reward'] : ['reward watched: paused during ad, reward given','reward closed early: no reward']
+    check(r1.mid && r1.got===true && !r1.paused, what[0]+' '+JSON.stringify(r1))
+    const r2=await reward('dismissed'); check(r2.got===false && !r2.paused, what[1]+' '+JSON.stringify(r2))
+    await p.evaluate(()=>{ window.__fakeReward='viewed' })
+  } else check(r1.got===false && !r1.paused,'reward: no SDK gives nothing and the game carries on '+JSON.stringify(r1))
+  if (target==='gamepix' && !blocked){
+    const calls=await p.evaluate(()=>window.__fake.join(','))
+    check(/loading-100/.test(calls) && /loaded/.test(calls) && /gameStart/.test(calls),'GamePix lifecycle: loading, loaded, gameStart ('+calls+')')
+    await p.evaluate(()=>__gpHandlers.pause()); await wait(200)
+    const hp=await g.evaluate(()=>({paused:!!window.__pkPaused, silent:__pkTest.Snd.silent()}))
+    await p.evaluate(()=>__gpHandlers.resume()); await wait(200)
+    const hr=await g.evaluate(()=>!!window.__pkPaused)
+    check(hp.paused && hp.silent && !hr,'GamePix host pause/resume pauses and resumes the game '+JSON.stringify(hp))
+  }
   // the hint button (a rewarded button) still works as a button
   await p.mouse.click(694,430); await wait(blocked?800:1700)
   check(!(await g.evaluate(()=>__pkTest.PF.adBusy)),'hint button: ad call finishes, game not stuck')
