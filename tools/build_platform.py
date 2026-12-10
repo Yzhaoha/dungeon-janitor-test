@@ -23,7 +23,7 @@ Y8_APP_ID, Y8_GAME_ID = '6b0c19c9b31b1fa21a824f83', '296525'
 # GameMonetize has no rewarded ads. What a "watch an ad for a reward" button does there is the founder's
 # call: 'off' (no reward, "no ad right now", as the game does today without ads), 'free' (give it), or
 # 'interstitial' (show one interstitial; give the reward only if an ad really played).
-GM_REWARD = 'interstitial'  # founder (12-10): as Pogo Post for now, an interstitial, and the reward only if one played
+GM_REWARD = 'free'  # founder (12-10, final): give rewards straight away, with per-floor / per-room caps (gm_rewards)
 
 
 def sub(s, old, new, count=1):
@@ -87,10 +87,46 @@ def game_page(target, html):
     s = re.sub(r'\bpoki\b', 'pfTop', s)
     # the card countdown also stops while the game is paused
     s = sub(s, "if ($('lootM').classList.contains('show') || cardLeft<=0) return;", "if ($('lootM').classList.contains('show') || cardLeft<=0 || window.__pkPaused) return;")
+    if target == 'gamemonetize' and GM_REWARD == 'free':
+        s = gm_rewards(s)
     if target == 'y8':  # English unless the player picked a language
         s = sub(s, "  var c=[pfLocale, navigator.language].concat(navigator.languages||[]);\n  for (var i=0;i<c.length;i++){ var n=(c[i]||'').slice(0,2).toLowerCase(); if(CODES.indexOf(n)>=0) return n; }\n", '')
     s = s.replace("'../img/", "'img/")
-    return html[:a] + s + html[b:]
+    html = html[:a] + s + html[b:]
+    if target == 'gamemonetize' and GM_REWARD == 'free':  # no ad marks on the reward buttons
+        html = sub(html, '<button id="bAdd">🧪<i class="ad">📺</i></button>', '<button id="bAdd">🧪</button>')
+        html = sub(html, '<button id="bHint">💡<i class="ad">📺</i></button>', '<button id="bHint">💡</button>')
+        html = html.replace('<button class="btn ad" id="wnDbl">📺 ×2</button>', '<button class="btn" id="wnDbl">×2</button>')
+        html = html.replace('<button class="btn ad" id="dailyDbl">📺 ×2</button>', '<button class="btn" id="dailyDbl">×2</button>')
+        html = html.replace('<button class="btn ad" id="cardAgain"', '<button class="btn" id="cardAgain"').replace('<button class="btn ad" id="lsRevive"', '<button class="btn" id="lsRevive"')
+        if '📺' in html[:html.index('<script id="gamesrc"')]:
+            raise SystemExit('build_platform: ad mark left on a GameMonetize button')
+    return html
+
+
+def gm_rewards(s):
+    """GameMonetize, founder's choice: the reward buttons give their reward with no ad, no ad wording, and caps
+    so the game keeps its difficulty: revive once per floor; undo refill (5 more) once per room; hints 3 per
+    room; extra bottles stay 2 per room; floor double coins, one more card and the daily double are once by design.
+    A room is its floor, map cell and type, so restarting the room does not reset the caps."""
+    a, b = s.index('// ===== I18N ====='), s.index('// ===== I18N END =====')
+    s = s[:a] + s[a:b].replace("'📺 ", "'") + s[b:]
+    s = sub(s, "function undo(){", "function pkRoom(){ return L.level+'/'+curStage+'/'+curLane+'/'+curType; }\nfunction undo(){")
+    s = sub(s, "  if (undoLeft<=0){ PF.rewarded(function(ok){ if (ok){ undoLeft=5; updHud(); } }); return; }",
+           "  if (undoLeft<=0){ if (window.__pkUndo===pkRoom()) return; window.__pkUndo=pkRoom(); undoLeft=5; updHud(); return; }")
+    s = sub(s, "  PF.rewarded(function(ok){ if (!ok) return; flush(); var m=nextHint();",
+           "  if (window.__pkHintRoom!==pkRoom()){ window.__pkHintRoom=pkRoom(); window.__pkHints=0; } if (window.__pkHints>=3) return; window.__pkHints++; updHud();\n"
+           "  PF.rewarded(function(ok){ if (!ok) return; flush(); var m=nextHint();")
+    s = sub(s, "$('undoN').textContent = undoLeft>0 ? undoLeft : '📺'; $('undoN').classList.toggle('ad', undoLeft<=0);",
+           "$('undoN').textContent = undoLeft>0 ? undoLeft : (window.__pkUndo===pkRoom() ? 0 : '+'); "
+           "$('bHint').style.opacity = window.__pkHintRoom===pkRoom() && window.__pkHints>=3 ? 0.35 : 1;")
+    s = sub(s, "$('lsRevive').disabled=false; $('loseM').classList.add('show');",
+           "$('lsRevive').disabled=false; $('lsRevive').style.display = window.__pkRevive===L.level ? 'none' : ''; $('loseM').classList.add('show');")
+    s = sub(s, "$('lsRevive').onclick=function(){ var b=this; b.disabled=true; PF.rewarded(function(ok){ if (!ok){ b.disabled=false; return; }",
+           "$('lsRevive').onclick=function(){ var b=this; if (window.__pkRevive===L.level) return; b.disabled=true; PF.rewarded(function(ok){ if (!ok){ b.disabled=false; return; } window.__pkRevive=L.level;")
+    if '📺' in s.replace("var EMO={'📺':'ad',", ''):  # the emoji-to-icon map itself shows nothing
+        raise SystemExit('build_platform: ad mark left in the GameMonetize game text')
+    return s
 
 
 # ---------------------------------------------------------------- the shell page

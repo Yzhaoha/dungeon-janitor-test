@@ -41,7 +41,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
     if (!fs.existsSync(f)) return r.fulfill({status:404,body:''})
     let body=fs.readFileSync(f)
     // test probe only (the package itself is not changed): hand the game's PF and Snd to the checker
-    if (f.endsWith('game.html')) body=body.toString().replace('PF.init().then(boot, boot);\n})();','PF.init().then(boot, boot);\nwindow.__pkTest={PF:PF,Snd:Snd};\n})();')
+    if (f.endsWith('game.html')) body=body.toString().replace('PF.init().then(boot, boot);\n})();','PF.init().then(boot, boot);\nwindow.__pkTest={PF:PF,Snd:Snd,run:function(e){return eval(e)}};\n})();')
     r.fulfill({status:200,body,contentType:types[path.extname(f)]||'text/plain'}) })
   await ctx.route(u=>!u.href.startsWith('http://pk.test/') && u.href!==SDK, r=>{ errors.push('outside request '+r.request().url()); r.abort() })
   await p.goto('http://pk.test/index.html'); await wait(6000)
@@ -80,11 +80,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
     return {mid, got:await g.evaluate(()=>window.__rw), paused:await g.evaluate(()=>!!window.__pkPaused)} }
   const r1=await reward('viewed')
   if (!blocked){
-    const what=target==='gamemonetize'? ['interstitial played: paused during it, reward given','no interstitial available: no reward'] : ['reward watched: paused during ad, reward given','reward closed early: no reward']
-    check(r1.mid && r1.got===true && !r1.paused, what[0]+' '+JSON.stringify(r1))
-    const r2=await reward('dismissed'); check(r2.got===false && !r2.paused, what[1]+' '+JSON.stringify(r2))
-    await p.evaluate(()=>{ window.__fakeReward='viewed' })
-  } else check(r1.got===false && !r1.paused,'reward: no SDK gives nothing and the game carries on '+JSON.stringify(r1))
+    if (target==='gamemonetize') check(r1.got===true && !r1.mid && !r1.paused,'reward given straight away, no ad, no pause '+JSON.stringify(r1))
+    else {
+      check(r1.mid && r1.got===true && !r1.paused,'reward watched: paused during ad, reward given '+JSON.stringify(r1))
+      const r2=await reward('dismissed'); check(r2.got===false && !r2.paused,'reward closed early: no reward '+JSON.stringify(r2))
+      await p.evaluate(()=>{ window.__fakeReward='viewed' })
+    }
+  } else if (target==='gamemonetize') check(r1.got===true && !r1.paused,'reward given with the SDK blocked too '+JSON.stringify(r1))
+  else check(r1.got===false && !r1.paused,'reward: no SDK gives nothing and the game carries on '+JSON.stringify(r1))
   if (target==='gamepix' && !blocked){
     const calls=await p.evaluate(()=>window.__fake.join(','))
     check(/loading-100/.test(calls) && /loaded/.test(calls) && /gameStart/.test(calls),'GamePix lifecycle: loading, loaded, gameStart ('+calls+')')
@@ -93,6 +96,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
     await p.evaluate(()=>__gpHandlers.resume()); await wait(200)
     const hr=await g.evaluate(()=>!!window.__pkPaused)
     check(hp.paused && hp.silent && !hr,'GamePix host pause/resume pauses and resumes the game '+JSON.stringify(hp))
+  }
+  if (target==='gamemonetize'){
+    // caps: hints 3 per room, undo refill once per room, revive once per floor; no ad marks on reward buttons
+    const R=e=>g.evaluate(e=>__pkTest.run(e),e)
+    check(await g.evaluate(()=>!/📺/.test(document.body.innerText) && !document.querySelector('.btn.ad, i.ad')),'no ad marks or ad wording on reward buttons')
+    for (let i=0;i<4;i++){ await p.mouse.click(694,430); await wait(500) }
+    check((await R('window.__pkHints'))===3 && (await g.evaluate(()=>document.getElementById('bHint').style.opacity))==='0.35','hints: 3 per room, then the button dims')
+    await R('restart()'); await wait(800)
+    check((await R('window.__pkHints'))===3,'restarting the room does not reset the hint cap')
+    const u1=await R('hist.push({i:0,j:1,n:0}); undoLeft=0; undo(); undoLeft'), u2=await R('undoLeft=0; undo(); hist.pop(); undoLeft')
+    check(u1===5 && u2===0,'undo: one free refill of 5 per room, then none ('+u1+','+u2+')')
+    await R('lost=true'); await wait(1500)
+    const s1=await g.evaluate(()=>({show:document.getElementById('loseM').classList.contains('show'), rv:getComputedStyle(document.getElementById('lsRevive')).display}))
+    await g.evaluate(()=>document.getElementById('lsRevive').click()); await wait(600)
+    await R('lost=true'); await wait(1500)
+    const s2=await g.evaluate(()=>getComputedStyle(document.getElementById('lsRevive')).display)
+    check(s1.show && s1.rv!=='none' && s2==='none','revive: once per floor, then only "Try again" ('+JSON.stringify(s1)+','+s2+')')
+    await g.evaluate(()=>document.getElementById('lsRetry').click()); await wait(1500)
   }
   // the hint button (a rewarded button) still works as a button
   await p.mouse.click(694,430); await wait(blocked?800:1700)
