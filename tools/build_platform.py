@@ -62,6 +62,8 @@ def game_page(target, html):
     html = sub(html, "<script>if (window.top === window.self) location.replace('../index.html' + location.search + location.hash);</script>\n", '')
     html = re.sub(r'<title>.*?</title>', '<title>' + TITLE + '</title>', html, count=1)
     html = re.sub(r'^/\* Poki pill.*\n.*pf-poki.*\n.*pf-poki.*\n', '', html, count=1, flags=re.M)
+    html = sub(html, '<div id="adfake"></div>', '')
+    html = re.sub(r'#adfake\{[^}]*\}', '', html)
     if 'pf-poki' in html:
         raise SystemExit('build_platform: Poki layout styles left in the game page')
     a = html.index('<script id="gamesrc" type="text/plain">') + len('<script id="gamesrc" type="text/plain">')
@@ -75,6 +77,10 @@ def game_page(target, html):
     s = re.sub(r"^window\.addEventListener\('error',function\(e\)\{ if\(window\.PokiSDK\|\|window\.CrazyGames\) return;.*$\n", '', s, count=1, flags=re.M)
     s = sub(s, "var QS = new URLSearchParams(location.search), DEBUG = QS.has('debug');", "var QS = new URLSearchParams(''), DEBUG = false;")
     s = sub(s, "if(localStorage.getItem('dj_debug')==='1') DEBUG=true;", '')
+    # the test-build ad placeholder text (only the replaced wrapper showed it)
+    s = re.sub(r"^\s*adTest:\[.*\],?\s*\n", '', s, count=1, flags=re.M)
+    if 'adTest' in s:
+        raise SystemExit('build_platform: adTest still referenced in the game')
     s = re.sub(r"^  if \(DEBUG\)\{ window\.__DJ=DJ;.*$\n", '', s, count=1, flags=re.M)
     s = s[:s.index('function mountFloorPicker()')] + s[s.index('function boot2()'):]
     s = sub(s, "  try{ var q=new URLSearchParams(location.search).get('lang'); if(q&&CODES.indexOf(q)>=0) return q; }catch(e){}\n", '')
