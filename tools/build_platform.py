@@ -6,6 +6,7 @@ usage (repo root): python3 tools/build_platform.py [gamemonetize] [gamepix] [y8]
                 the platform SDK and the ad / pause bridge for that platform
    game.html    the game, loaded by index.html from the same package (no other site is embedded)
    img/ ui/     art the game loads by path
+   audio/       sounds and music the game loads by path
 
 The game's own platform wrapper (PF) is replaced by a small one that asks index.html for ads, so the
 package holds no other platform's SDK or code. URL test switches, the debug hooks, the floor picker and
@@ -91,7 +92,7 @@ def game_page(target, html):
         s = gm_rewards(s)
     if target == 'y8':  # English unless the player picked a language
         s = sub(s, "  var c=[pfLocale, navigator.language].concat(navigator.languages||[]);\n  for (var i=0;i<c.length;i++){ var n=(c[i]||'').slice(0,2).toLowerCase(); if(CODES.indexOf(n)>=0) return n; }\n", '')
-    s = s.replace("'../img/", "'img/")
+    s = s.replace("'../img/", "'img/").replace("'../audio/", "'audio/")
     html = html[:a] + s + html[b:]
     if target == 'gamemonetize' and GM_REWARD == 'free':  # no ad marks on the reward buttons
         html = sub(html, '<button id="bAdd">🧪<i class="ad">📺</i></button>', '<button id="bAdd">🧪</button>')
@@ -292,6 +293,9 @@ def build(target):
             z.write(p, 'img/' + p.name)
         for p in sorted((ROOT / 'ui-test/ui').iterdir()):
             z.write(p, 'ui/' + p.name)
+        for p in sorted((ROOT / 'audio').rglob('*')):  # recorded sounds and music (CC0)
+            if p.is_file():
+                z.write(p, 'audio/' + p.relative_to(ROOT / 'audio').as_posix())
     print(out.relative_to(ROOT), out.stat().st_size // 1024, 'KB,', len(used), 'images')
     return out
 
