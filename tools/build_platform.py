@@ -291,6 +291,8 @@ def build(target):
         z.writestr('game.html', game)
         for p in used:
             z.write(p, 'img/' + p.name)
+        for p in sorted((ROOT / 'img/ui2').iterdir()):  # second batch of painted UI art
+            z.write(p, 'img/ui2/' + p.name)
         for p in sorted((ROOT / 'ui-test/ui').iterdir()):
             z.write(p, 'ui/' + p.name)
         for p in sorted((ROOT / 'audio').rglob('*')):  # recorded sounds and music (CC0)
