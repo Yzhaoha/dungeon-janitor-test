@@ -1,10 +1,10 @@
-"""Icons and covers for platform listings, from covers/cover-1920x1080.png (title art) -> store/.
+"""Icons and covers for platform listings, from covers/cover-1920x1080.png (made by tools/make_covers.js) -> store/.
 icon-*: the knight, no text; cover-*: the title cover cropped/scaled to common listing sizes."""
 from pathlib import Path
 from PIL import Image
 root = Path(__file__).resolve().parents[1]; out = root / 'store'; out.mkdir(exist_ok=True)
 cover = Image.open(root / 'covers/cover-1920x1080.png').convert('RGB')
-knight = cover.crop((280, 320, 760, 800))
+knight = cover.crop((120, 330, 720, 930))  # the knight on the painted cover (tools/make_covers.js)
 for n in (512, 256):
     knight.resize((n, n), Image.LANCZOS).save(out / f'icon-{n}x{n}.png')
 def fit(w, h):  # centre crop of the cover to w:h, then scale
