@@ -209,6 +209,7 @@ body.ui2i #stars i.on{background:var(--ui2-ic-star) center/contain no-repeat}
 .shd{width:86px;flex:none;text-align:left;font-size:12px;font-weight:900;line-height:1.15}
 .shd small{display:block;font-size:11px;color:#e8d8b0}
 .srow canvas{width:34px;height:34px;cursor:pointer;border-radius:7px}
+@media (max-width:440px){.srow canvas{width:29px;height:29px}.shd{width:64px;font-size:11px}.shd small{font-size:10px}.srow{gap:2px}}
 .srow canvas.on{outline:2px solid #ffe45c;outline-offset:1px}
 .srow canvas.wear{filter:drop-shadow(0 0 4px #ffe45c)}
 #setInfo{min-height:56px;font-size:12px;font-weight:800;margin-top:4px;max-width:360px;line-height:1.3}
@@ -858,8 +859,10 @@ function loadUI2(){
   n=n.concat(['ic-hero','ic-mon','ic-sword','ic-ring','ic-ad','ic-coin','ic-star','ic-star0','ic-broke','ic-chest','ic-coins','ic-up-atk','ic-up-shd','ic-up-heal','ic-lock','ic-ok',
     'fx-chain','fx-shield','fx-slash','fx-heal','fx-poison','fx-stun','fx-crit','fx-coins']);
   var css=['ic-coin','ic-star','ic-star0'], cssN=0;
-  n.forEach(function(nm){ var im=new Image(); im.onload=function(){ UI2[nm]=im; if (nm==='door-arrow') ui2Arrows();
-    if (css.indexOf(nm)>=0){ document.documentElement.style.setProperty('--ui2-'+nm,'url('+UI2P+nm+'.webp)'); if (++cssN===css.length) document.body.classList.add('ui2i'); } }; im.src=UI2P+nm+'.webp'; });
+  // what the first screen shows loads now; gear, cards, doors, stairs and effects wait until the page has loaded
+  var first=function(nm){ return /^(pi-|mp-|ic-(hero|mon|sword|ring|coin|star))/.test(nm); }, one=function(nm){ var im=new Image(); im.onload=function(){ UI2[nm]=im; if (nm==='door-arrow') ui2Arrows();
+    if (css.indexOf(nm)>=0){ document.documentElement.style.setProperty('--ui2-'+nm,'url('+UI2P+nm+'.webp)'); if (++cssN===css.length) document.body.classList.add('ui2i'); } }; im.src=UI2P+nm+'.webp'; };
+  n.filter(first).forEach(one); var rest=function(){ n.filter(function(nm){ return !first(nm); }).forEach(one); }; if (document.readyState==='complete') setTimeout(rest, 300); else addEventListener('load', rest);
 }
 // draw a loaded picture centred on (x,y), fitted inside a box of size sz; false if the picture is not in yet
 function ui2(c,nm,x,y,sz){ var im=UI2[nm]; if (!im) return false; var f=sz/Math.max(im.width,im.height), w=im.width*f, h=im.height*f; c.drawImage(im,x-w/2,y-h/2,w,h); return true; }
@@ -932,7 +935,9 @@ var Snd = (function(){
     try{ fetch('../audio/'+f+'.'+EXT).then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(function(a){ raw[f]=a; decode(f); }).catch(function(){}); }catch(e){} }
   function decode(f){ if (!ac || !raw[f] || buf[f]) return; var a=raw[f]; raw[f]=false; buf[f]=0;
     try{ var p=ac.decodeAudioData(a, function(b){ buf[f]=b; if (f===MUS[mode]) bgm(); }, function(){}); if (p&&p.catch) p.catch(function(){}); }catch(e){} }
-  Object.keys(FX).forEach(function(k){ want('sfx/'+FX[k][0]); }); want(MUS.n); setTimeout(function(){ want(MUS.b); }, 4000);
+  Object.keys(FX).forEach(function(k){ want('sfx/'+FX[k][0]); });
+  // music is the biggest download: fetch it once the page (and the first-screen art) has loaded, so it never slows the start
+  var musLoad=function(){ want(MUS.n); setTimeout(function(){ want(MUS.b); }, 4000); }; if (document.readyState==='complete') setTimeout(musLoad, 500); else addEventListener('load', musLoad);
   function ctx(){
     if(!ac && !canStart()) return null;
     if(!ac){ try{ ac=new (window.AudioContext||window.webkitAudioContext)();
@@ -3128,7 +3133,7 @@ function playIntro(done){
   var end=function(){ if (fin) return; fin=true; Snd.unlock(); M.classList.add('out'); setTimeout(function(){ M.style.display='none'; }, 460); done&&done(); };
   // browsers only allow sound after the first tap: try anyway (desktop often allows it); a tap while the knight is still riding in turns the sound on instead of skipping
   var hoofN=[0,0,0,0], horned=false, rumbled=false; Snd.unlock();
-  var tapI=function(){ var e0=(performance.now()-t0)/1000; if (!Snd.live() && e0<2.6){ Snd.unlock(); return; } end(); };
+  var tapI=function(){ var e0=(performance.now()-t0)/1000; if (!Snd.live() && e0<0.8){ Snd.unlock(); return; } end(); };
   M.addEventListener('pointerdown', tapI); addEventListener('keydown', tapI);
   var loop=function(){ if (fin) return; requestAnimationFrame(loop);
     var e=(performance.now()-t0)/1000, W=innerWidth, H=innerHeight, d=Math.min(2,window.devicePixelRatio||1); if (cv2.width!==Math.round(W*d)){ cv2.width=Math.round(W*d); cv2.height=Math.round(H*d); }
