@@ -19,3 +19,18 @@ Image.open(root / 'covers/cover-800x1200.png').convert('RGB').save(out / 'cover-
 for p in sorted(out.glob('screenshot-*.png')):
     Image.open(p).convert('RGB').save(p.with_suffix('.jpg'), quality=90); p.unlink()
 print(sorted(p.name for p in out.iterdir()))
+# GameDistribution thumbnails (their guidelines: JPG; must 512x384, 512x512, 200x120; good to have 1280x720, 1280x550;
+# no logo or text on the small ones, typography only on the large ones) -> store/gamedistribution/
+gd = out / 'gamedistribution'; gd.mkdir(exist_ok=True)
+art = Image.open(root / 'covers/cover-art-src.jpg').convert('RGB')  # the painted cover art, no title
+def crop_to(img, w, h, fx=0.5, fy=0.6):
+    W, H = img.size; r = w / h
+    if W / H > r: cw, ch = int(H * r), H
+    else: cw, ch = W, int(W / r)
+    x = int((W - cw) * fx); y = int((H - ch) * fy)
+    return img.crop((x, y, x + cw, y + ch)).resize((w, h), Image.LANCZOS)
+for w, h in ((512, 384), (512, 512), (200, 120)):
+    crop_to(art, w, h).save(gd / f'thumb-{w}x{h}.jpg', quality=92)
+for w, h in ((1280, 720), (1280, 550)):
+    crop_to(cover, w, h, fy=0.0).save(gd / f'thumb-{w}x{h}.jpg', quality=92)
+print(sorted(p.name for p in gd.iterdir()))
