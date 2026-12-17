@@ -1,6 +1,6 @@
 """Web platform packages built from the approved game (ui-test/moon.html), game rules and art unchanged.
 
-usage (repo root): python3 tools/build_platform.py [gamemonetize] [gamepix] [y8]      (no argument: all)
+usage (repo root): python3 tools/build_platform.py [gamemonetize] [gamepix] [y8] [gamedistribution]      (no argument: all)
 -> dist/potion-knight-<target>.zip, with at its root:
    index.html   the stage shell (scales the 844x475 game to the window, as the Pages homepage does),
                 the platform SDK and the ad / pause bridge for that platform
@@ -18,7 +18,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / 'dist'
 TITLE = 'Potion Knight'
-TARGETS = ['gamemonetize', 'gamepix', 'y8']
+TARGETS = ['gamemonetize', 'gamepix', 'y8', 'gamedistribution']
+# GameDistribution: the game's 32-character hash from developer.gamedistribution.com, shown once the game has been
+# added there ("Add New Game"). Until then the package carries this placeholder and can not show real ads.
+GD_GAME_ID = 'GD_GAME_ID_PLACEHOLDER'
 GM_GAME_ID = '2f9116o6rambqzbsgvnrdy1p3iqhh4zh'
 Y8_APP_ID, Y8_GAME_ID = '6b0c19c9b31b1fa21a824f83', '296525'
 # GameMonetize has no rewarded ads. What a "watch an ad for a reward" button does there is the founder's
@@ -270,7 +273,34 @@ Y8_BRIDGE = r"""  // Y8: init on y8sdk.ready; ads only through y8Sdk.showAd, pau
 """
 
 
+GD_BRIDGE = r"""  // GameDistribution HTML5 SDK (github.com/GameDistribution/GD-HTML5 wiki): SDK_GAME_PAUSE pauses and mutes,
+  // SDK_GAME_START resumes; ads only on player input and outside play: a pre-roll on the first tap (the intro's
+  // "tap to start"), a mid-roll on "Continue" after a floor, rewarded ads only when the player asks and only
+  // given on SDK_REWARDED_WATCH_COMPLETE.
+  var gdWatched=false;
+  window.GD_OPTIONS={ gameId:'%(gd_id)s', onEvent:function(e){ switch(e && e.name){
+    case 'SDK_GAME_PAUSE': pause('ad',true); break;
+    case 'SDK_GAME_START': pause('ad',false); break;
+    case 'SDK_REWARDED_WATCH_COMPLETE': gdWatched=true; break; } } };
+  (function(d,s,id){ var js, fjs=d.getElementsByTagName(s)[0]; if (d.getElementById(id)) return;
+    js=d.createElement(s); js.id=id; js.src='https://html5.api.gamedistribution.com/main.min.js'; fjs.parentNode.insertBefore(js,fjs); }(document,'script','gamedistribution-jssdk'));
+  function gdReady(){ return typeof gdsdk!=='undefined' && gdsdk && typeof gdsdk.showAd==='function'; }
+  function gdShow(kind, done){
+    if (!gdReady()){ done(false); return; }
+    var fin=false; function end(ok){ if (fin) return; fin=true; pause('ad',false); done(ok); }
+    try{ Promise.resolve(kind? gdsdk.showAd(kind) : gdsdk.showAd()).then(function(){ end(true); }, function(){ end(false); }); }catch(e){ end(false); }
+  }
+  P.interstitial=function(done){ gdShow(null, function(){ done(); }); };
+  P.reward=function(done){ gdWatched=false; gdShow('rewarded', function(){ var ok=gdWatched; gdWatched=false; done(ok); }); };
+  // pre-roll: once, on the player's first tap in the game
+  var preDone=false, attach0=P.attach;
+  P.attach=function(w){ attach0(w); w.addEventListener('pointerup', function(){ if (preDone) return; preDone=true; gdShow(null, function(){}); }, {capture:true}); };
+"""
+
+
 def shell(target):
+    if target == 'gamedistribution':
+        return SHELL % {'title': TITLE, 'head': '', 'kind': target, 'bridge': GD_BRIDGE % {'gd_id': GD_GAME_ID}}
     if target == 'gamemonetize':
         head, bridge = '', GM_BRIDGE % {'gm_id': GM_GAME_ID, 'gm_reward': GM_REWARD}
     elif target == 'gamepix':

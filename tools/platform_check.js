@@ -1,5 +1,5 @@
 // Check a web platform package against a fake SDK (not the real one).
-// usage (repo root): node tools/platform_check.js gamemonetize|y8 [blocked]
+// usage (repo root): node tools/platform_check.js gamemonetize|y8|gamepix|gamedistribution [blocked]
 //   blocked: the SDK script fails to load, as with an ad blocker
 // Loads dist/potion-knight-<target>.zip, plays the first tutorial room, runs an interstitial and a
 // reward through the game's own ad calls, checks pause + mute during ads and on focus loss, and
@@ -8,7 +8,7 @@ const {chromium}=require('playwright'), fs=require('fs'), path=require('path'), 
 const target=process.argv[2], blocked=process.argv[3]==='blocked'
 const zip=path.resolve('dist','potion-knight-'+target+'.zip'), dir=fs.mkdtempSync(path.join(os.tmpdir(),'pk-'+target+'-'))
 execFileSync('unzip',['-q',zip,'-d',dir])
-const SDK={gamemonetize:'https://api.gamemonetize.com/sdk.js', y8:'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js', gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js'}[target]
+const SDK={gamemonetize:'https://api.gamemonetize.com/sdk.js', y8:'https://cdn.y8.com/minimal-sdk/2-0/y8.min.js', gamepix:'https://integration.gamepix.com/sdk/v3/gamepix.sdk.js', gamedistribution:'https://html5.api.gamedistribution.com/main.min.js'}[target]
 // Fake SDKs: they log calls to top.__fake and play a 1.2 s "ad"; window.__fakeReward picks viewed or dismissed.
 const FAKE={
 gamemonetize:`(function(){ var log=window.__fake=window.__fake||[]; var on=window.SDK_OPTIONS&&SDK_OPTIONS.onEvent;
@@ -20,6 +20,12 @@ gamepix:`(function(){ var log=window.__fake=window.__fake||[]; window.__gpHandle
   window.GamePix={ events:{on:function(n,f){ __gpHandlers[n]=f; }},
     lifecycle:{loading:function(n){ log.push('loading-'+n); }, loaded:function(){ log.push('loaded'); return Promise.resolve(); }, gameStart:function(){ log.push('gameStart'); }},
     ads:{interstitial:function(){ return ad('interstitial'); }, reward:function(){ return ad('reward'); }} }; })();`,
+gamedistribution:`(function(){ var log=window.__fake=window.__fake||[]; var on=window.GD_OPTIONS&&GD_OPTIONS.onEvent;
+  log.push('loaded:'+(window.GD_OPTIONS&&GD_OPTIONS.gameId));
+  window.gdsdk={ showAd:function(kind){ log.push('showAd:'+(kind||'interstitial')); return new Promise(function(res,rej){
+    setTimeout(function(){ on({name:'SDK_GAME_PAUSE'}); },100);
+    setTimeout(function(){ if (kind==='rewarded' && window.__fakeReward!=='dismissed') on({name:'SDK_REWARDED_WATCH_COMPLETE'}); on({name:'SDK_GAME_START'}); res(); },1300); }); } };
+  on({name:'SDK_READY'}); })();`,
 y8:`(function(){ var log=window.__fake=window.__fake||[];
   window.y8={ emitReadyEvent:function(){ window.dispatchEvent(new Event('y8sdk.ready')); },
     sdk:function(){ return { init:function(a,b){ log.push('init '+JSON.stringify([a,b])); },
@@ -54,6 +60,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
   const floor=await g.evaluate(()=>document.getElementById('lvlTx').textContent)
   check(/\d/.test(floor),'game started: "'+floor+'"')
   if (target==='y8') check(/Floor/i.test(floor),'Y8 defaults to English')
+  if (target==='gamedistribution' && !blocked){ const calls=await p.evaluate(()=>window.__fake.join(',')); check((calls.match(/showAd:interstitial/g)||[]).length===1,'GameDistribution pre-roll: one ad on the first tap ('+calls+')') }
   // tutorial room 1 (bottle 2 -> 3, 1 -> 2, 1 -> 3)
   await wait(2500)
   const bx=[333,392,451,510], by=330
