@@ -18,7 +18,8 @@ async function open(b,q){ const p=await b.newPage({viewport:{width:1280,height:7
   ;[p,g]=await open(b,'level=6&stage=5'); await W(1500); await shot(p,'3-boss'); await p.close()
   ;[p,g]=await open(b,'level=30'); await W(1500); await shot(p,'4-chapter-two'); await p.close()
   // sets: a player some way in, with a few parts of two sets
-  ;[p,g]=await open(b,'level=14'); await g.evaluate(()=>{ const S=__S.SAVE; S.shards=[46,18,0,0]; Object.assign(S.parts[0],{hat:1,top:1,glv:0,pnt:0}); Object.assign(S.parts[1],{rng:0,amu:1}); ['hat','top','glv','pnt'].forEach(k=>{S.wear[k]=0;S.gear[k]=S.parts[0][k];}); S.wear.amu=1; S.gear.amu=1;
+  ;[p,g]=await open(b,'level=80'); await g.evaluate(()=>{ const S=__S.SAVE; S.shards=[46,64,58,31]; Object.assign(S.parts[0],{hat:2,top:2,glv:1,pnt:1,sho:1,rng:1,amu:1}); Object.assign(S.parts[1],{hat:1,top:1,glv:2,pnt:1,rng:2,amu:1});
+    Object.assign(S.parts[2],{hat:1,top:2,glv:0,amu:1}); Object.assign(S.parts[3],{hat:0,rng:1}); [['hat',0],['top',0],['pnt',0],['sho',0],['glv',1],['rng',1],['amu',2]].forEach(([k,q])=>{S.wear[k]=q;S.gear[k]=S.parts[q][k];});
     document.getElementById('gearBtn').click(); document.querySelector('#gtabs button[data-g="1"]').click(); document.querySelectorAll('#gp1 .srow')[0].querySelectorAll('canvas')[4].click(); }); await W(900); await shot(p,'5-sets'); await p.close()
   // a potion mix: two bottles sealed one after the other
   ;[p,g]=await open(b,'level=12'); await g.evaluate(()=>{ const v=__S.V[0]; __S.drink(0,v); __S.drink(4,v); }); await W(2400); await shot(p,'6-mix'); await p.close()

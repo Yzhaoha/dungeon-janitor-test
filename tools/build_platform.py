@@ -326,6 +326,8 @@ def build(target):
         for p in used:
             z.write(p, 'img/' + p.name)
         for p in sorted((ROOT / 'img/ui2').iterdir()):  # second batch of painted UI art
+            if re.match(r'gr[123]-', p.name):  # replaced by the set parts (sp*), no longer loaded
+                continue
             z.write(p, 'img/ui2/' + p.name)
         for p in sorted((ROOT / 'ui-test/ui').iterdir()):
             z.write(p, 'ui/' + p.name)
