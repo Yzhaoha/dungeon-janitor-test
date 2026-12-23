@@ -138,20 +138,42 @@ function drink(F, c){
   var r=ROLE[c], ev={role:r, c:c};
   if (r==='atk'){ ev.v=Math.round(F.atk*power(F)); if (F.crit>0 && Math.random()<F.crit){ ev.v*=2; ev.crit=true; } F.mHp-=ev.v; } else if (r==='psn'){ F.poison+=F.psn; } else if (r==='shd'){ F.shield++; }
   else if (r==='heal'){ ev.v=Math.min(F.heal, F.heroMax-F.hHp); F.hHp+=ev.v; } else if (r==='stun'){ F.cd+=F.stun; }
+  if (r==='psn' && F.skullHeal){ ev.sh=Math.min(F.skullHeal, F.heroMax-F.hHp); F.hHp+=ev.sh; }
+  // potion mixing: a second bottle sealed within 3 pours of the last one blends with it into a combo (both are used up)
+  var P=F.pours||0, ls=F.lastSeal;
+  if (ls && P-ls.at<=3){ ev.combo=mix(F, ls.r, r); F.lastSeal=null; } else F.lastSeal={r:r, at:P};
   return ev;
+}
+var MIX={'atk+atk':{dmg:0.8}, 'atk+stun':{dmg:0.3, cd:2}, 'atk+psn':{psnX:1}, 'atk+shd':{dmg:0.5}, 'atk+heal':{dmg:0.3, leech:1},
+  'heal+shd':{heal:20}, 'heal+heal':{healK:0.6}, 'shd+shd':{shd:1}, 'stun+stun':{cd:3}, 'psn+psn':{psn:2},
+  'shd+stun':{cd:2}, 'psn+shd':{psn:1}, 'heal+stun':{heal:15, cd:1}, 'heal+psn':{heal:10, psn:1}, 'psn+stun':{psn:1, cd:1}};
+function mixKey(a,b){ return [a,b].sort().join('+'); }
+function mix(F, a, b){
+  var id=mixKey(a,b), m=MIX[id], o={id:id}, mul=F.comboMul||1;
+  if (m.dmg){ o.dmg=Math.round(F.atk*m.dmg*power(F)*mul); F.mHp-=o.dmg; }
+  if (m.leech) o.heal=o.dmg;
+  if (m.heal) o.heal=Math.round(m.heal*mul);
+  if (m.healK) o.heal=Math.round(F.heal*m.healK*mul);
+  if (o.heal){ o.heal=Math.min(o.heal, F.heroMax-F.hHp); F.hHp+=o.heal; }
+  if (m.cd){ o.cd=m.cd; F.cd+=m.cd; }
+  if (m.psn){ o.psn=Math.round(F.psn*m.psn*mul); F.poison+=o.psn; }
+  if (m.psnX){ o.psn=Math.round(F.poison*mul); F.poison+=o.psn; }
+  if (m.shd){ o.shd=m.shd; F.shield+=m.shd; }
+  return o;
 }
 // after every pour: poison ticks, the countdown drops, the monster may strike
 function monsterTurn(F){
-  var ev={}; F.moves++;
+  var ev={}; F.moves++; F.pours=(F.pours||0)+1;
   if (F.mHp<=0) return ev;
-  if (F.poison>0){ F.mHp-=F.poison; ev.psn=F.poison; if (F.mHp<=0) return ev; }
+  if (F.poison>0){ ev.psn=Math.round(F.poison*(1+(F.psnMul||0))); F.mHp-=ev.psn; if (F.mHp<=0) return ev; }
   F.cd--; if (F.cd<=0){ F.cd=F.interval; F.strikes=(F.strikes||0)+1; ev.heavy=isHeavy(F, F.strikes);
-    if (F.shield>0){ F.shield--; ev.blocked=true; } else { ev.hit=Math.max(1,Math.round((ev.heavy? 1.8 : 1)*F.mDmg)-(F.def||0)); F.hHp-=ev.hit; } }
+    if (F.shield>0){ F.shield--; ev.blocked=true; } else { ev.hit=Math.max(1,Math.round((ev.heavy? 1.8*(F.heavyMul||1) : 1)*F.mDmg)-(F.def||0)); F.hHp-=ev.hit;
+      if (F.hHp<=0 && F.guard>0){ F.guard--; F.hHp=1; ev.saved=true; } } }
   return ev;
 }
 function hint(B){ var s=solve(B, 40000); return s && s.length ? s[0] : null; }
 function stuck(B){ if (solved(B)) return false; for (var i=0;i<B.length;i++) for (var j=0;j<B.length;j++) if (canPour(B,i,j)) return false; return true; }
-return {ROLE:ROLE, power:power, nextHeavy:nextHeavy, drink:drink, monsterTurn:monsterTurn, CAP:CAP, MAXC:MAXC, gen:gen, solve:solve, hint:hint, solved:solved, done:done, canPour:canPour, pourN:pourN, pour:pour, top:top, run:run, uniform:uniform, stuck:stuck,
+return {ROLE:ROLE, MIX:MIX, mixKey:mixKey, power:power, nextHeavy:nextHeavy, drink:drink, monsterTurn:monsterTurn, CAP:CAP, MAXC:MAXC, gen:gen, solve:solve, hint:hint, solved:solved, done:done, canPour:canPour, pourN:pourN, pour:pour, top:top, run:run, uniform:uniform, stuck:stuck,
   colorsFor:colorsFor, isKing:isKing, hiddenFor:hiddenFor, kindOf:kindOf, stagesOf:stagesOf, roleOf:roleOf, mapOf:mapOf};
 })();
 if (typeof module!=='undefined') module.exports=DJ;
