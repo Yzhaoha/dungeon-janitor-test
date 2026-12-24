@@ -44,10 +44,16 @@ Mouse or touch. Tap a bottle, then tap another bottle to pour the top colour int
 | `store/cover-1920x1080.jpg` | 1920×1080 | 16:9 大封面 |
 | `store/cover-800x1200.jpg` | 800×1200 | 竖版封面 |
 | `store/screenshot-1-pour.jpg` … `screenshot-6-mix.jpg` | 1280×720 | 游戏截图 6 张（英文界面）：倒药水、出招、Boss、第二章、套装、药水连调 |
-| `submission/preview-1920x1080.mp4` | 1920×1080，约 23 秒，无声 | 横屏玩法视频 |
-| `submission/preview-1080x1620.mp4` | 1080×1620，约 23 秒，无声 | 竖屏玩法视频 |
+| `submission/preview-1920x1080.mp4` | 1920×1080，约 20 秒，无声 | 横屏玩法视频 |
+| `submission/preview-1080x1620.mp4` | 1080×1620，约 24 秒，无声 | 竖屏玩法视频 |
 
-12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
+截图和视频 12-23 重录（套装新图、横屏新排版）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
+
+## 是否用了 AI（各平台都照实填）
+- 图片：用 ChatGPT 生成，再裁切、接进游戏。
+- 代码：用 AI 编程助手写的。
+- 音乐和音效：CC0 素材，不是 AI 生成的（出处 `docs/音频来源.md`）。
+- 各语言文字：机器翻译，没经母语者校对。
 
 ## 各平台
 ### Y8（条目 Y8-296525: Potion Knight，Draft）
