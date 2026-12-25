@@ -12,7 +12,7 @@ function run(seed){ let rnd=Math.random; const sh=[0,0,0,0]; const parts=[[],[],
       if (king){ // boss card (rollDrop in moon.html): by chance a part of the chapter's set, any slot; else shards of it
         const pr=Math.min(1,l/96), x=rnd(), q2=chOf(l), big=kind==='big', p=l===6?1:(big?0.7+0.2*pr:0.4+0.45*pr);
         if (rnd()>=p){ sh[q2]+=(big?24:10)+3; return; }
-        const rr=big?((l>=72&&x<(l>=96?0.6:0.3))?3:(x<0.8?2:1)):(x<0.15+0.5*pr?1:0), s=Math.floor(rnd()*7);
+        const rr=big?((l>=72&&x<(l>=96?0.6:0.3))?3:(x<0.8?2:1)):(x<0.15+0.5*pr?1:0), lk=[0,1,2,3,4,5,6].filter(i=>parts[q2][i]<0), w=[0,1,2,3,4,5,6].map(i=>lk.length===1&&i===lk[0]?0.7:1); let z=rnd()*w.reduce((a,b)=>a+b), s=0; while (s<6 && (z-=w[s])>=0) s++;
         if (parts[q2][s]<rr) parts[q2][s]=rr; else sh[q2]+=[10,20,45,100][rr]; } });
     // spend greedily: cheapest next step in any set
     for (let guard=0;guard<200;guard++){ let best=null; for (let q=0;q<4;q++) for (let s=0;s<7;s++){ const r=parts[q][s]; if (r<3){ const c=COST[r+1]; if (sh[q]>=c && (!best||c<best.c)) best={q,s,c}; } } if(!best) break; sh[best.q]-=best.c; parts[best.q][best.s]++; }
