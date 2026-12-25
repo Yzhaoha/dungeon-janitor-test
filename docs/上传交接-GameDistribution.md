@@ -9,7 +9,7 @@
 |---|---|
 | 仓库 | `Yzhaoha/dungeon-janitor-test` |
 | 分支 | `claude/i18n-review`（用最新提交） |
-| 文件 | `dist/potion-knight-gamedistribution.zip`（约 19.0MB；zip 根目录直接是 `index.html`） |
+| 文件 | `dist/potion-knight-gamedistribution.zip`（约 20.2MB；zip 根目录直接是 `index.html`） |
 | 包里有什么 | `index.html`（外壳：缩放、GameDistribution SDK、广告和暂停）、`game.html`（游戏）、`img/`、`ui/`、`audio/`。没有别的平台的 SDK，没有嵌别的网站 |
 | SDK | 官方 HTML5 SDK，从 `https://html5.api.gamedistribution.com/main.min.js` 加载（按 github.com/GameDistribution/GD-HTML5 的说明接入） |
 | 广告 | 只在玩家点按钮时出：第一次点屏幕（开场「点一下开始」）出一次前贴片；过层点「继续」出插屏；激励视频只在玩家点「看广告」按钮时出，看完才给奖励。广告时游戏暂停并静音，广告结束恢复 |
@@ -81,4 +81,4 @@ GameDistribution 要求（质量标准页「Promo Materials」）：**只收 JPG
 | 语言要全选 | 11 种都勾上 | 填写时注意 |
 | 包大小、加载时间 | **这页没写**。完整版设计规范在 `static.gamedistribution.com/developer/design-guidelines.html`，那个网址本环境还没放行，没读到 | **待核实** |
 
-已知数字：整包约 19.0MB；打开时先下约 4MB；正常网速 1–2 秒出画面，慢网（约 1.6Mbps）约 20 秒。
+已知数字：整包约 20.2MB；打开时先下约 4MB；正常网速 1–2 秒出画面，慢网（约 1.6Mbps）约 20 秒。

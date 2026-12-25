@@ -17,7 +17,7 @@ Every pour brings the monster closer to striking back, so plan your pours: the f
 - 96 hand-tuned floors across four chapters, with endless play afterwards
 - Bosses and great dragons with their own skills
 - 15 potion mixes to discover
-- 4 armour sets × 7 parts × 4 rarities, with 2/4/7-piece set bonuses and a glow for a complete set
+- 6 armour sets × 7 parts in 6 qualities, with 2/4/7-piece set bonuses; a complete set gives the knight its own look and glow, and two of the sets only drop in endless mode
 - Every room is guaranteed solvable
 - Progress saves automatically
 - 11 languages
@@ -44,7 +44,7 @@ Mouse or touch. Tap a bottle, then tap another bottle to pour the top colour int
 | `store/cover-1920x1080.jpg` | 1920×1080 | 16:9 大封面 |
 | `store/cover-800x1200.jpg` | 800×1200 | 竖版封面 |
 | `store/screenshot-1-pour.jpg` … `screenshot-6-mix.jpg` | 1280×720 | 游戏截图 6 张（英文界面）：倒药水、出招、Boss、第二章、套装、药水连调 |
-| `submission/preview-1920x1080.mp4` | 1920×1080，约 20 秒，无声 | 横屏玩法视频 |
+| `submission/preview-1920x1080.mp4` | 1920×1080，约 23 秒，无声 | 横屏玩法视频 |
 | `submission/preview-1080x1620.mp4` | 1080×1620，约 24 秒，无声 | 竖屏玩法视频 |
 
 截图和视频 12-23 重录（套装新图、横屏新排版）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
