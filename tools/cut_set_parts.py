@@ -1,6 +1,6 @@
-"""Cut the four ChatGPT set-part sheets (branch art/chatgpt-raw, list numbers 12-15) into img/ui2/sp<set>-<part>.webp.
+"""Cut the four ChatGPT set-part sheets (branch art/chatgpt-raw, list numbers 12-15 and 24-25) into img/ui2/sp<set>-<part>.webp.
 
-usage (repo root): python3 tools/cut_set_parts.py FOLDER     (holding ui-set-parts-crypt/frost/lava/demon.png)
+usage (repo root): python3 tools/cut_set_parts.py FOLDER     (holding any of the ui-set-parts-*.png)
 Pieces spill over the 384x512 cells, so each is found as a connected shape, cut by its own outline and centred in a square.
 """
 import sys
@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 OUT = Path(__file__).resolve().parents[1] / 'img/ui2'
-SETS = ['crypt', 'frost', 'lava', 'demon']
+SETS = ['crypt', 'frost', 'lava', 'demon', 'dragon', 'blood']
 PARTS = ['helm', 'body', 'glove', 'legs', 'boots', 'ring', 'amulet']
 SIZE, SOLID, S = 160, 40, 4
 
@@ -35,6 +35,8 @@ def labels(mask):
 
 
 for si, name in enumerate(SETS):
+    if not (Path(sys.argv[1]) / f'ui-set-parts-{name}.png').exists():
+        continue
     im = np.array(Image.open(Path(sys.argv[1]) / f'ui-set-parts-{name}.png').convert('RGBA'))
     H, W = im.shape[:2]
     small = (im[:, :, 3] > SOLID).reshape(H // S, S, W // S, S).any(axis=(1, 3))
