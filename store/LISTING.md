@@ -17,7 +17,7 @@ Every pour brings the monster closer to striking back, so plan your pours: the f
 - 96 hand-tuned floors across four chapters, with endless play afterwards
 - Bosses and great dragons with their own skills
 - 15 potion mixes to discover
-- 4 armour sets × 7 parts × 4 rarities, with 2/4/7-piece set bonuses
+- 4 armour sets × 7 parts × 4 rarities, with 2/4/7-piece set bonuses and a glow for a complete set
 - Every room is guaranteed solvable
 - Progress saves automatically
 - 11 languages
