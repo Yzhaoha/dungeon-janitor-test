@@ -123,7 +123,9 @@ function fight(L){
   var ATK=25, interval=L.level<4?6:5, hits=Math.ceil(L.steps*1.4/interval)+1;
   var w= L.kind==='n' ? (L.final? 0.85 : 0.55) : (L.kind==='boss' ? (L.role==='boss'?1.05:0.3) : (L.role==='big'?1.1:0.22));
   if (L.elite && !L.final) w*=1.4;
-  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)));
+  // endless mode keeps growing for a while (floor 97 on, for players in better gear), then levels off at floor 240
+  var e=Math.max(0, Math.min(1, (L.level-96)/144)); w*=1+1.6*e;
+  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)))*(1+0.6*e);
   return {atk:ATK, heroMax:100, hHp:100, shield:0, heal:35, stun:4, psn:3, poison:0, def:0, crit:0, par:L.steps, moves:0, strikes:0, heavy:L.role!=='min',
     mMax:Math.max(20, Math.round(ATK*na*hpK/5)*5), mHp:0, interval:interval, cd:interval, mDmg:Math.max(4, Math.ceil(100*w/hits))};
 }
@@ -136,12 +138,12 @@ function nextHeavy(F){ return isHeavy(F, (F.strikes||0)+1); }
 // a completed bottle of colour c is drunk
 function drink(F, c){
   var r=ROLE[c], ev={role:r, c:c};
-  if (r==='atk'){ ev.v=Math.round(F.atk*power(F)); if (F.crit>0 && Math.random()<F.crit){ ev.v*=2; ev.crit=true; } F.mHp-=ev.v; } else if (r==='psn'){ F.poison+=F.psn; } else if (r==='shd'){ F.shield++; }
+  if (r==='atk'){ ev.v=Math.round(F.atk*power(F)); if (F.crit>0 && Math.random()<F.crit){ ev.v*=2; ev.crit=true; } if (F.firstX && !F.struck){ ev.v=Math.round(ev.v*F.firstX); ev.first=true; } F.struck=true; F.mHp-=ev.v; if (F.atkHeal){ ev.sh=Math.max(0,Math.min(F.atkHeal, F.heroMax-F.hHp)); F.hHp+=ev.sh; } } else if (r==='psn'){ F.poison+=F.psn; } else if (r==='shd'){ F.shield++; }
   else if (r==='heal'){ ev.v=Math.min(F.heal, F.heroMax-F.hHp); F.hHp+=ev.v; } else if (r==='stun'){ F.cd+=F.stun; }
   if (r==='psn' && F.skullHeal){ ev.sh=Math.min(F.skullHeal, F.heroMax-F.hHp); F.hHp+=ev.sh; }
   // potion mixing: a second bottle sealed within 3 pours of the last one blends with it into a combo (both are used up)
   var P=F.pours||0, ls=F.lastSeal;
-  if (ls && P-ls.at<=3){ ev.combo=mix(F, ls.r, r); F.lastSeal=null; } else F.lastSeal={r:r, at:P};
+  if (ls && P-ls.at<=3){ ev.combo=mix(F, ls.r, r); if (F.mixTwice){ var c2=mix(F, ls.r, r); ['dmg','heal','cd','psn','shd'].forEach(function(k){ if (c2[k]) ev.combo[k]=(ev.combo[k]||0)+c2[k]; }); ev.combo.twice=true; } F.lastSeal=null; } else F.lastSeal={r:r, at:P};
   return ev;
 }
 var MIX={'atk+atk':{dmg:0.8}, 'atk+stun':{dmg:0.3, cd:2}, 'atk+psn':{psnX:1}, 'atk+shd':{dmg:0.5}, 'atk+heal':{dmg:0.3, leech:1},

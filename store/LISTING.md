@@ -12,12 +12,12 @@ Sort the potions, let the knight drink every full bottle, and fight your way dow
 **Description:**
 Potion Knight is a colour-sorting puzzle with turn-based battles. Tap a bottle, then tap another to pour: only the same colour, or an empty bottle, can take it. Fill a bottle with a single colour and the knight drinks it at once — swords attack, shields block the next hit, hearts heal, lightning stuns and skulls poison.
 
-Every pour brings the monster closer to striking back, so plan your pours: the fewer moves you take, the harder the knight hits. Fill two bottles within three moves and the potions mix into one of fifteen combo moves, such as Thunder Slash or Holy Shield — find them all for your recipe book. Clear room after room, pick your path through each floor's map, find chests and resting spots, and face a boss at the end of every floor. Unlock the Blade Storm and Magic Hand skills, and upgrade your sword, armour and healing with gold. Every room drops shards of one of four armour sets — Crypt, Frost, Lava and Demon. Craft and upgrade their seven parts through four rarities, and wear 2, 4 or all 7 pieces of a set to unlock its bonuses.
+Every pour brings the monster closer to striking back, so plan your pours: the fewer moves you take, the harder the knight hits. Fill two bottles within three moves and the potions mix into one of fifteen combo moves, such as Thunder Slash or Holy Shield — find them all for your recipe book. Clear room after room, pick your path through each floor's map, find chests and resting spots, and face a boss at the end of every floor. Unlock the Blade Storm and Magic Hand skills, and upgrade your sword, armour and healing with gold. Every fight drops shards of an armour set: Crypt, Frost, Lava and Demon on the way down, Dragon King and Blood Moon in endless mode. Craft and upgrade their seven parts, and wear 2, 4 or all 7 pieces of a set to unlock its bonuses. A complete set gives your knight a new look and a glow.
 
 - 96 hand-tuned floors across four chapters, with endless play afterwards
 - Bosses and great dragons with their own skills
 - 15 potion mixes to discover
-- 4 armour sets × 7 parts × 4 rarities, with 2/4/7-piece set bonuses
+- 6 armour sets × 7 parts in 6 qualities, with 2/4/7-piece set bonuses; a complete set gives the knight its own look and glow, and two of the sets only drop in endless mode
 - Every room is guaranteed solvable
 - Progress saves automatically
 - 11 languages
@@ -44,10 +44,10 @@ Mouse or touch. Tap a bottle, then tap another bottle to pour the top colour int
 | `store/cover-1920x1080.jpg` | 1920×1080 | 16:9 大封面 |
 | `store/cover-800x1200.jpg` | 800×1200 | 竖版封面 |
 | `store/screenshot-1-pour.jpg` … `screenshot-6-mix.jpg` | 1280×720 | 游戏截图 6 张（英文界面）：倒药水、出招、Boss、第二章、套装、药水连调 |
-| `submission/preview-1920x1080.mp4` | 1920×1080，约 20 秒，无声 | 横屏玩法视频 |
+| `submission/preview-1920x1080.mp4` | 1920×1080，约 23 秒，无声 | 横屏玩法视频 |
 | `submission/preview-1080x1620.mp4` | 1080×1620，约 24 秒，无声 | 竖屏玩法视频 |
 
-截图和视频 12-23 重录（套装新图、横屏新排版）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
+截图和视频 12-25 重录（6 套装备、套装骑士造型）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
 
 ## 是否用了 AI（各平台都照实填）
 - 图片：用 ChatGPT 生成，再裁切、接进游戏。
