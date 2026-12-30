@@ -125,7 +125,7 @@ function fight(L){
   if (L.elite && !L.final) w*=1.4;
   // endless mode keeps growing for a while (floor 97 on, for players in better gear), then levels off at floor 240
   var e=Math.max(0, Math.min(1, (L.level-96)/144)); w*=1+1.6*e;
-  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)))*(1+0.6*e);
+  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)))*(1+1.2*e);
   return {atk:ATK, heroMax:100, hHp:100, shield:0, heal:35, stun:4, psn:3, poison:0, def:0, crit:0, par:L.steps, moves:0, strikes:0, heavy:L.role!=='min',
     mMax:Math.max(20, Math.round(ATK*na*hpK/5)*5), mHp:0, interval:interval, cd:interval, mDmg:Math.max(4, Math.ceil(100*w/hits))};
 }
@@ -139,7 +139,9 @@ function nextHeavy(F){ return isHeavy(F, (F.strikes||0)+1); }
 function drink(F, c){
   var r=ROLE[c], ev={role:r, c:c};
   if (r==='atk'){ ev.v=Math.round(F.atk*power(F)); if (F.crit>0 && Math.random()<F.crit){ ev.v*=2; ev.crit=true; } if (F.firstX && !F.struck){ ev.v=Math.round(ev.v*F.firstX); ev.first=true; } F.struck=true; F.mHp-=ev.v; if (F.atkHeal){ ev.sh=Math.max(0,Math.min(F.atkHeal, F.heroMax-F.hHp)); F.hHp+=ev.sh; } } else if (r==='psn'){ F.poison+=F.psn; } else if (r==='shd'){ F.shield++; }
-  else if (r==='heal'){ ev.v=Math.min(F.heal, F.heroMax-F.hHp); F.hHp+=ev.v; } else if (r==='stun'){ F.cd+=F.stun; }
+  else if (r==='heal'){ ev.v=Math.min(F.heal, F.heroMax-F.hHp); F.hHp+=ev.v;
+    // healing gained from gear and upgrades is never wasted: what does not fit turns into a ward that soaks up hits
+    var w=Math.min(Math.round((F.heal-ev.v)*Math.max(0,F.heal-35)/F.heal), Math.round(F.heroMax*0.6)-(F.ward||0)); if (w>0){ F.ward=(F.ward||0)+w; ev.ward=w; } } else if (r==='stun'){ F.cd+=F.stun; }
   if (r==='psn' && F.skullHeal){ ev.sh=Math.min(F.skullHeal, F.heroMax-F.hHp); F.hHp+=ev.sh; }
   // potion mixing: a second bottle sealed within 3 pours of the last one blends with it into a combo (both are used up)
   var P=F.pours||0, ls=F.lastSeal;
@@ -168,15 +170,19 @@ function monsterTurn(F){
   var ev={}; F.moves++; F.pours=(F.pours||0)+1;
   if (F.mHp<=0) return ev;
   if (F.poison>0){ ev.psn=Math.round(F.poison*(1+(F.psnMul||0))); F.mHp-=ev.psn; if (F.mHp<=0) return ev; }
+  // sword wind: attack and double-hit chance beyond the bare hero (25, 0) also cut the monster a little on every pour
+  F.qi=(F.qi||0)+Math.max(0,F.atk-25)*0.1+(F.crit||0)*F.atk*0.14; if (F.qi>=4){ ev.qi=Math.floor(F.qi); F.qi-=ev.qi; F.mHp-=ev.qi; if (F.mHp<=0) return ev; }
   F.cd--; if (F.cd<=0){ F.cd=F.interval; F.strikes=(F.strikes||0)+1; ev.heavy=isHeavy(F, F.strikes);
-    if (F.shield>0){ F.shield--; ev.blocked=true; } else { ev.hit=Math.max(1,Math.round((ev.heavy? 1.8*(F.heavyMul||1) : 1)*F.mDmg)-(F.def||0)); F.hHp-=ev.hit;
+    if (F.shield>0){ F.shield--; ev.blocked=true; } else { ev.hit=Math.max(1,Math.round((ev.heavy? 1.8*(F.heavyMul||1) : 1)*F.mDmg)-(F.def||0)); if (F.ward>0){ ev.ward=Math.min(F.ward,ev.hit); F.ward-=ev.ward; ev.hit-=ev.ward; } F.hHp-=ev.hit;
       if (F.hHp<=0 && F.guard>0){ F.guard--; F.hHp=1; ev.saved=true; } } }
   return ev;
 }
+// monster down before the bottles are sorted: the healing colours still on the table are drunk on the way out
+function leftover(F,B){ var n=0; B.forEach(function(b){ if (done(b)) return; b.forEach(function(c){ if (ROLE[c]==='heal') n++; }); }); return Math.max(0,Math.min(F.heroMax-F.hHp, Math.round(F.heal*0.8*n/CAP))); }
 function hint(B){ var s=solve(B, 40000); return s && s.length ? s[0] : null; }
 function stuck(B){ if (solved(B)) return false; for (var i=0;i<B.length;i++) for (var j=0;j<B.length;j++) if (canPour(B,i,j)) return false; return true; }
 return {ROLE:ROLE, MIX:MIX, mixKey:mixKey, power:power, nextHeavy:nextHeavy, drink:drink, monsterTurn:monsterTurn, CAP:CAP, MAXC:MAXC, gen:gen, solve:solve, hint:hint, solved:solved, done:done, canPour:canPour, pourN:pourN, pour:pour, top:top, run:run, uniform:uniform, stuck:stuck,
-  colorsFor:colorsFor, isKing:isKing, hiddenFor:hiddenFor, kindOf:kindOf, stagesOf:stagesOf, roleOf:roleOf, mapOf:mapOf};
+  colorsFor:colorsFor, isKing:isKing, hiddenFor:hiddenFor, kindOf:kindOf, stagesOf:stagesOf, roleOf:roleOf, mapOf:mapOf, leftover:leftover};
 })();
 if (typeof module!=='undefined') module.exports=DJ;
 // ===== SIM END =====
