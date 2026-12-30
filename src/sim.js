@@ -124,8 +124,8 @@ function fight(L){
   var w= L.kind==='n' ? (L.final? 0.85 : 0.55) : (L.kind==='boss' ? (L.role==='boss'?1.05:0.3) : (L.role==='big'?1.1:0.22));
   if (L.elite && !L.final) w*=1.4;
   // endless mode keeps growing for a while (floor 97 on, for players in better gear), then levels off at floor 240
-  var e=Math.max(0, Math.min(1, (L.level-96)/144)); w*=1+1.6*e;
-  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)))*(1+1.2*e);
+  var e=Math.max(0, Math.min(1, (L.level-96)/144)); var x=Math.max(0,(L.level-240)/400); w*=(1+1.6*e)*(1+0.7*x);
+  var hpK=1.3*Math.min(2,1+0.01*(L.level-1))*(L.role==='big'?1.3:(L.role==='boss'?1.1:(L.role==='mini'?1.15:1)))*(1+1.2*e)*(1+x);
   return {atk:ATK, heroMax:100, hHp:100, shield:0, heal:35, stun:4, psn:3, poison:0, def:0, crit:0, par:L.steps, moves:0, strikes:0, heavy:L.role!=='min',
     mMax:Math.max(20, Math.round(ATK*na*hpK/5)*5), mHp:0, interval:interval, cd:interval, mDmg:Math.max(4, Math.ceil(100*w/hits))};
 }
