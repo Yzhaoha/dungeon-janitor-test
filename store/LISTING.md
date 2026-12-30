@@ -47,7 +47,7 @@ Mouse or touch. Tap a bottle, then tap another bottle to pour the top colour int
 | `submission/preview-1920x1080.mp4` | 1920×1080，约 23 秒，无声 | 横屏玩法视频 |
 | `submission/preview-1080x1620.mp4` | 1080×1620，约 24 秒，无声 | 竖屏玩法视频 |
 
-截图和视频 12-25 重录（6 套装备、套装骑士造型）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
+截图和视频 12-31 重录（新界面、6 套装备、套装骑士造型）。封面 12-14 按新美术重做：封面用 ChatGPT 画的主图加金色标题（`node tools/make_covers.js` → `python3 tools/store_images.py`），截图 `node tools/store_assets.js`，视频 `node tools/make_video.js`。
 
 ## 是否用了 AI（各平台都照实填）
 - 图片：用 ChatGPT 生成，再裁切、接进游戏。

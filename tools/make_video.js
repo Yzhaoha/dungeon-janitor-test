@@ -9,7 +9,7 @@ async function rec(b,w,h,outW,outH,name){
   await p.route('http://pk.local/**',r=>{const f=path.join(ROOT,decodeURIComponent(new URL(r.request().url()).pathname)); fs.existsSync(f)?r.fulfill({status:200,body:fs.readFileSync(f),contentType:types[path.extname(f)]||'text/plain'}):r.fulfill({status:404,body:''})})
   // the hero wears a complete Frost set, so the video shows a set's look
   const SL=['hat','top','glv','pnt','sho','rng','amu'], all=v=>Object.fromEntries(SL.map(k=>[k,v]))
-  await p.addInitScript(s=>localStorage.setItem('dj_save_v5',s),JSON.stringify({v:5,level:12,coins:640,up:{s:0,a:0,h:0},gear:all(1),wear:all(1),shards:[30,64,12,0,0,0],mix:{},mixTip:1,parts:[0,1,2,3,4,5].map(i=>all(i===1?1:-1))}))
+  await p.addInitScript(s=>localStorage.setItem('dj_save_v5',s),JSON.stringify({v:5,level:12,coins:640,up:{s:3,a:0,h:0},gear:all(1),wear:all(1),shards:[30,64,12,0,0,0],mix:{},mixTip:1,parts:[0,1,2,3,4,5].map(i=>all(i===1?1:-1))}))
   const t0=Date.now(); await p.goto('http://pk.local/index.html?debug&lang=en&nodaily&nointro&level=12&stage=1'); await W(7500)
   const g=p.frames().find(f=>f.url().includes('moon.html'))
   // play the solver's line at a watchable pace for ~20 s
