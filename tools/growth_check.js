@@ -4,7 +4,7 @@
 const {chromium}=require('playwright'), fs=require('fs'), path=require('path')
 const ROOT=path.resolve(__dirname,'..'), types={'.html':'text/html','.webp':'image/webp','.ogg':'audio/ogg','.mp3':'audio/mpeg','.png':'image/png'}
 const SL=['hat','top','glv','pnt','sho','rng','amu'], none=()=>Object.fromEntries(SL.map(k=>[k,-1]))
-const base=()=>({v:5,level:1,coins:0,up:{s:0,a:0,h:0},gear:none(),wear:Object.fromEntries(SL.map(k=>[k,0])),shards:[0,0,0,0,0,0],mix:{},mixTip:1,k1:1,k2:1,parts:[0,1,2,3,4,5].map(none)})
+const base=()=>({v:5,level:1,coins:0,up:{s:0,a:0,h:0},gear:none(),wear:Object.fromEntries(SL.map(k=>[k,0])),shards:[0,0,0,0,0,0],mix:{},mixTip:1,k1:1,k2:1,parts:[0,1,2,3,4,5].map(none),star:[0,0,0,0,0,0],buy:{}})
 const wear=(s,q,r,n)=>{ SL.slice(0,n).forEach(k=>{ s.parts[q][k]=r; s.wear[k]=q; s.gear[k]=r; }); return s }
 const T=[]; const add=(group,name,floor,off,on)=>T.push({group,name,floor,off,on})
 for (const [k,n] of [['s','宝剑升级'],['a','铠甲升级'],['h','回血升级']]) for (const [a,b] of [[0,3],[0,10]]) add('金币升级',`${n} ${a}→${b} 级`,b===3?12:48,base(),Object.assign(base(),{up:{s:0,a:0,h:0,[k]:b}}))
@@ -12,6 +12,10 @@ const SN=['帽子','上衣','手套','裤子','鞋','戒指','佩饰'], TN=['白
 SL.forEach((k,i)=>{ for (const r of [0,3,5]){ const deep=r===5?{s:10,a:10,h:10}:(r===3?{s:4,a:4,h:4}:{s:0,a:0,h:0}), s=Object.assign(base(),{up:deep}), q=r===5?5:0; s.parts[q][k]=r; s.wear[k]=q; s.gear[k]=r; add('单件部件',`${SN[i]}（${TN[r]}）`,r===0?6:(r===3?48:200),Object.assign(base(),{up:deep}),s) } })
 const QN=['墓穴','冰窟','熔岩','魔王','龙王','血月']
 // a set bonus alone: the same parts, once as a set and once mixed (every part from another set, so no bonus counts)
+// shop and endless sinks (tools/economy.js): oil and ward are bought for every floor played here
+{ const U=u=>Object.assign(base(),{up:{s:u,a:u,h:u}}), W=(u,q,r)=>wear(U(u),q,r,7)
+  for (const [k,n] of [['oil','剑油'],['ward','护身符']]) for (const [fl,u] of [[12,3],[60,8],[216,12]]) add('商店补给',n,fl,U(u),Object.assign(U(u),{buyAll:k}))
+  add('大师等级','三项 大师 0→10',216,W(10,4,4),W(20,4,4)); add('套装星级','龙王套 ★0→★10',216,W(12,4,4),Object.assign(W(12,4,4),{star:[0,0,0,0,10,0]})) }
 for (let q=0;q<6;q++) for (const n of [2,4,7]){ const r=q<4?2:q, u=[2,4,6,8,10,10][q], on=wear(Object.assign(base(),{up:{s:u,a:u,h:u}}),q,r,n); add('套装效果',`${QN[q]}套 ${n} 件`,q<4?q*24+18:(q===4?120:216),{strip:true,s:on},on) }
 ;(async()=>{ const b=await chromium.launch(), out=[]
   const work=async()=>{ const p=await b.newPage({viewport:{width:844,height:475}})
@@ -21,7 +25,7 @@ for (let q=0;q<6;q++) for (const n of [2,4,7]){ const r=q<4?2:q, u=[2,4,6,8,10,1
       const seeded=a=>()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296 }
       const KEYS=['psnMul','skullHeal','comboMul','heavyMul','guard','firstX','atkHeal','mixTwice'], real=Math.random
       const run=(sv,strip)=>{ const S=__S.SAVE; Object.assign(S,JSON.parse(JSON.stringify(sv))); const o={rooms:0,kill:0,lost:0,dead:0,turns:0,first:null}
-        for (let fl=floor;fl<floor+6;fl++){ S.level=fl; const M=__DJ.mapOf(fl)
+        for (let fl=floor;fl<floor+6;fl++){ S.level=fl; S.buy=sv.buyAll? {[sv.buyAll]:fl} : {}; const M=__DJ.mapOf(fl)
           M.rooms.forEach((R,i)=>{ if (R.t!=='f'&&R.t!=='e'&&R.t!=='B') return; Math.random=real; __S.load(fl,false,i,null,0,R.t)
             let F0=__S.F; if (strip){ // same parts, set bonuses off: tell the game every part comes from a different set
               const w=Object.assign({},S.wear); Object.keys(w).forEach((k,j)=>{ S.wear[k]=100+j }); __S.load(fl,false,i,null,0,R.t); F0=__S.F; S.wear=w }
